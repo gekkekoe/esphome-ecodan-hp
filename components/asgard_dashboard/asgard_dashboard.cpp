@@ -1145,6 +1145,8 @@ void EcodanDashboard::record_history_() {
   rec.outside     = pack_temp_(get_sensor(outside_temp_));
   rec.liquid_pipe = pack_temp_(get_sensor(liquid_pipe_temp_));
   rec.condensing  = pack_temp_(get_sensor(condensing_temp_));
+  rec.dhw         = pack_temp_(get_sensor(dhw_temp_));
+  memset(rec.reserved, 0, sizeof(rec.reserved));
   
   bool is_running = bin_state_(status_compressor_) || (get_sensor(compressor_frequency_) > 0.0f);
   bool is_thermal_active = false;
@@ -1469,11 +1471,11 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
         first = false;
 
         int len = snprintf(out_buf.get() + out_len, OUT_BUF_SIZE - out_len,
-            "[%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d]",
+            "[%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d]",
             rec.timestamp, rec.hp_feed, rec.hp_return,
             rec.z1_sp, rec.z2_sp, rec.z1_curr, rec.z2_curr,
             rec.z1_flow, rec.z2_flow, rec.freq, rec.flags,
-            rec.cons, rec.prod, rec.outside, rec.liquid_pipe, rec.condensing);
+            rec.cons, rec.prod, rec.outside, rec.liquid_pipe, rec.condensing, rec.dhw);
         
         out_len += len;
         return true;

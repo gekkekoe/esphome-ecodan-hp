@@ -41,7 +41,8 @@ struct MinuteRecord {
     int16_t  outside;
     int16_t  liquid_pipe;
     int16_t  condensing;
-    int16_t  reserved[15]; // 30 bytes reserved for future expansion
+    int16_t  dhw;          // DHW tank temp ×10; rows written before it carry whatever the reserved slot held
+    int16_t  reserved[14]; // 28 bytes reserved for future expansion
 };
 static_assert(sizeof(MinuteRecord) == 64, "MinuteRecord must be 64 bytes");
 

@@ -97,6 +97,13 @@ header {
   .chart-legend { display: flex; gap: 15px; flex-wrap: wrap; }
   .legend-item { display: flex; align-items: center; gap: 5px; font-size: 9px; font-family: var(--mono); color: var(--text2); }
   .legend-dot { width: 16px; height: 2px; flex-shrink: 0; }
+  /* Click-to-hide chart lines: the chip dims with the dataset it hides, and the
+     choice is remembered per browser (localStorage), like the collapsed cards. */
+  .legend-click { cursor: pointer; }
+  .legend-off { opacity: 0.35; }
+  /* Filled squares, for the compressor's mode colours: those are areas of the
+     trace, not lines, so they get a block instead of a 2px dash. */
+  .legend-block { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
   .chart-container { position: relative; width: 100%; height: 200px; }
   .chart-scroll-hint {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -493,7 +500,7 @@ header {
       <div class="section-title" style="margin:0">Temperatures</div>
       <button class="log-btn" id="btn-reset-zoom" style="display:none; padding: 2px 8px; font-size: 9px;" onclick="resetAllZoom()">Reset Zoom</button>
     </div>  
-    <div class="chart-legend">
+    <div class="chart-legend" id="tempLegend">
         <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>Feed</div>
         <div class="legend-item"><div class="legend-dot" style="background:#00c8ff"></div>Return</div>
         <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #ffb020 0 4px, transparent 4px 7px)"></div>Z1 Target</div>
@@ -502,6 +509,7 @@ header {
         <div class="legend-item" id="leg-z2-curr"><div class="legend-dot" style="background:#ff69b4"></div>Z2 Current</div>
         <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #00ffff 0 8px, transparent 8px 12px)"></div>Z1 Flow Setpoint</div>
         <div class="legend-item" id="leg-z2-flow"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #8a2be2 0 8px, transparent 8px 12px)"></div>Z2 Flow Setpoint</div>
+        <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #ff8a65 0 4px, transparent 4px 7px)"></div>DHW Tank</div>
       </div>
     </div>
     <div class="chart-container"><canvas id="tempChart"></canvas></div>
@@ -510,13 +518,13 @@ header {
   <div class="chart-card full-width">
     <div class="chart-header">
       <div class="section-title" style="margin:0">Compressor Frequency</div>
-      <div class="chart-legend">
-        <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>Heating</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#00c8ff"></div>Cooling</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#ffb020"></div>DHW</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#7fff7f"></div>Legionella</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div>Defrost</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#ff0000"></div>Booster</div>
+      <div class="chart-legend" id="freqLegend">
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ff6b35"></div>Heating</div>
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#00c8ff"></div>Cooling</div>
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ffb020"></div>DHW</div>
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#7fff7f"></div>Legionella</div>
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#c084fc"></div>Defrost</div>
+        <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ff0000"></div>Booster</div>
       </div>
     </div>
     <div class="chart-container"><canvas id="freqChart"></canvas></div>
@@ -525,7 +533,7 @@ header {
   <div class="chart-card full-width">
     <div class="chart-header">
       <div class="section-title" style="margin:0">Condenser Performance</div>
-      <div class="chart-legend">
+      <div class="chart-legend" id="condLegend">
         <div class="legend-item"><div class="legend-dot" style="background:#00c8ff"></div>Ambient</div>
         <div class="legend-item"><div class="legend-dot" style="background:#ffb020"></div>Liquid Pipe1</div>
         <div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div>Condensing</div>
@@ -1419,7 +1427,7 @@ const history = {
   timestamps: [], feed: [], ret: [], z1sp: [], z2sp: [], z1curr: [], z2curr: [],
   z1flow: [], z2flow: [], freq: [], mode: [], bin_comp: [], bin_boost: [], 
   bin_defrost: [], bin_pump: [], bin_in1: [], bin_in6: [], cons: [], prod: [],
-  outside: [], liquid_pipe: [], condensing: []
+  outside: [], liquid_pipe: [], condensing: [], dhw: []
 };
 
 // ── Central control registry ────────────────────────────────────────────────
@@ -1544,6 +1552,7 @@ let latestState = {};
 let lastGraphUpdate = 0;
 let userZoomed = false;
 let tempChart = null, freqChart = null, statusChart = null, outsideTempChart = null;
+let zone2Enabled = true;
 
 // ── Scroll-hint overlay ─────────────────────────────────────────────────────
 function initScrollHints() {
@@ -1620,6 +1629,7 @@ function renderMinuteCharts() {
   tempChart.data.datasets[5].data = history.z2curr;
   tempChart.data.datasets[6].data = history.z1flow;
   tempChart.data.datasets[7].data = history.z2flow;
+  tempChart.data.datasets[8].data = history.dhw;
 
   freqChart.data.datasets[0].data = history.freq;
 
@@ -2043,7 +2053,11 @@ function initCharts() {
       { label: 'Z1 Current',data: [], borderColor: '#ffff00', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
       { label: 'Z2 Current',data: [], borderColor: '#ff69b4', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
       { label: 'Z1 Flow Setpoint',  data: [], borderColor: '#00ffff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [8,4], fill: false },
-      { label: 'Z2 Flow Setpoint',  data: [], borderColor: '#8a2be2', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [8,4], fill: false, hidden: true }
+      { label: 'Z2 Flow Setpoint',  data: [], borderColor: '#8a2be2', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [8,4], fill: false },
+      // The DHW tank, in ODIN's colours: soft orange, dashed — dashed means
+      // "the line you read alongside" here, and a tank does move far slower than
+      // the feed and return that fill it.
+      { label: 'DHW Tank', data: [], borderColor: '#ff8a65', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [6,4], fill: false }
     ]},
     options: { 
       ...commonOptions, 
@@ -2134,6 +2148,69 @@ function initCharts() {
       }
     }
   });
+
+  // ── Click-to-hide chart legend ────────────────────────────────────────────
+  // The chips next to the Temperatures and Condenser Performance titles are the
+  // control for their chart's lines: clicking one drops that dataset and dims the
+  // chip. The chips are the static HTML above and their order IS the dataset order,
+  // which the Z2 gate in updateDashboardData already relies on — so that gate states
+  // its rule to legendApply instead of writing `hidden` behind the legend's back: an
+  // absent zone stays hidden, a line the operator hid stays hidden.
+  function makeLegendToggle(chart, hostId, storeKey, forcedHidden) {
+    const host = document.getElementById(hostId);
+    if (!chart || !host) return;
+    let vis = {};
+    try { vis = JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { vis = {}; }
+    const items = Array.from(host.querySelectorAll('.legend-item'));
+    chart.legendApply = () => {
+      items.forEach((item, i) => {
+        const off = vis[i] === 0;
+        if (chart.data.datasets[i]) {
+          chart.data.datasets[i].hidden = off || (forcedHidden ? forcedHidden(i) : false);
+        }
+        item.classList.toggle('legend-off', off);
+      });
+      chart.update('none');
+    };
+    items.forEach((item, i) => {
+      item.classList.add('legend-click');
+      item.title = 'Click to show/hide this line';
+      item.onclick = () => {
+        vis[i] = vis[i] === 0 ? 1 : 0;
+        try { localStorage.setItem(storeKey, JSON.stringify(vis)); } catch (e) {}
+        chart.legendApply();
+      };
+    });
+    chart.legendApply();
+  }
+  makeLegendToggle(tempChart, 'tempLegend', 'tempChartVis',
+                  i => !zone2Enabled && (i === 3 || i === 5 || i === 7));
+  makeLegendToggle(outsideTempChart, 'condLegend', 'condChartVis');
+
+  // The six mode squares describe ONE dataset — the Hz trace with the coloured area
+  // under it — so they act as a single control, the way ODIN's dashboard does it:
+  // any square hides the trace and all six dim, because none of them is a line of
+  // its own. With the trace gone the y axis would tick a scale for an empty chart,
+  // so it leaves with the trace and comes back with it.
+  let freqTraceOn = 1;
+  try { if (localStorage.getItem('freqTraceOn') === '0') freqTraceOn = 0; } catch (e) {}
+  const freqSquares = Array.from(document.querySelectorAll('.freq-mode-item'));
+  const applyFreqTraceVisibility = () => {
+    freqSquares.forEach(el => el.classList.toggle('legend-off', !freqTraceOn));
+    if (!freqChart) return;
+    freqChart.data.datasets[0].hidden = !freqTraceOn;
+    freqChart.options.scales.y.display = !!freqTraceOn;
+    freqChart.update('none');
+  };
+  freqSquares.forEach(el => {
+    el.title = 'Click to show/hide the compressor trace';
+    el.onclick = () => {
+      freqTraceOn = freqTraceOn ? 0 : 1;
+      try { localStorage.setItem('freqTraceOn', String(freqTraceOn)); } catch (e) {}
+      applyFreqTraceVisibility();
+    };
+  });
+  applyFreqTraceVisibility();
 
   // Status Chart
   statusChart = new Chart(document.getElementById('statusChart').getContext('2d'), {
@@ -2295,7 +2372,7 @@ function updateCharts(d) {
       history.bin_comp.shift(); history.bin_boost.shift(); history.bin_defrost.shift();
       history.bin_pump.shift(); history.bin_in1.shift(); history.bin_in6.shift();
       history.cons.shift(); history.prod.shift();
-      history.outside.shift(); history.liquid_pipe.shift(); history.condensing.shift();
+      history.outside.shift(); history.liquid_pipe.shift(); history.condensing.shift(); history.dhw.shift();
     }
 
     history.timestamps.push(now);
@@ -2311,6 +2388,7 @@ function updateCharts(d) {
     history.outside.push(d.outside_temp ?? null);
     history.liquid_pipe.push(d.liquid_pipe_temp ?? null);
     history.condensing.push(d.condensing_temp ?? null);
+    history.dhw.push(d.dhw_temp ?? null);
     history.cons.push(d.daily_total_energy_consumption ?? null);
     history.prod.push(d.daily_computed_output_power ?? null);
     
@@ -2325,9 +2403,8 @@ function updateCharts(d) {
 
     // Toggle Z2 dataset visibility based on live state
     const isZ2 = (d.zone2_enabled !== undefined) ? d.zone2_enabled : true;
-    [3, 5, 7].forEach(idx => {
-        if (tempChart.data.datasets[idx]) tempChart.data.datasets[idx].hidden = !isZ2;
-    });
+    zone2Enabled = isZ2;
+    if (tempChart.legendApply) tempChart.legendApply();
     ['leg-z2', 'leg-z2-curr', 'leg-z2-flow'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = isZ2 ? 'flex' : 'none';
@@ -3563,7 +3640,7 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.z1flow = []; history.z2flow = []; history.freq = []; history.mode = [];
         history.bin_comp = []; history.bin_boost = []; history.bin_defrost = [];
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
-        history.outside = []; history.liquid_pipe = []; history.condensing = [];
+        history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
         
         monitorCharts().forEach(c => {
           c.data.labels = []; c.data.datasets.forEach(d => d.data = []); c.update('none');
@@ -3580,7 +3657,7 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.z1flow = []; history.z2flow = []; history.freq = []; history.mode = [];
         history.bin_comp = []; history.bin_boost = []; history.bin_defrost = [];
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
-        history.outside = []; history.liquid_pipe = []; history.condensing = [];
+        history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
 
         data.forEach(row => {
           const ts = row[0] * 1000;
@@ -3609,6 +3686,12 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
           history.outside.push(row.length > 13 ? getF(row[13]) : null);
           history.liquid_pipe.push(row.length > 14 ? getF(row[14]) : null);
           history.condensing.push(row.length > 15 ? getF(row[15]) : null);
+          // The DHW column is the first record slot behind condensing, and that slot
+          // was reserved before: a row written by older firmware holds whatever it
+          // carried there. Only a plausible tank temperature counts as data — anything
+          // else is a gap, so the line starts where this firmware started recording.
+          const dhwHist = row.length > 16 ? getF(row[16]) : null;
+          history.dhw.push(dhwHist !== null && dhwHist > 0 && dhwHist < 150 ? dhwHist : null);
           
           const modeNum = (flags >> 6) & 0x0F;
           history.mode.push(MODE_MAP[modeNum] || "Unknown");
