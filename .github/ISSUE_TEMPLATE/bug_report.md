@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 **Describe the bug**
-A clear and concise description of what the bug is. Please don't use AI to report issues since they tend to be way way too verbose and it cost too much time to read it. Supply output logging when if relevant.
+A clear and concise description of what the bug is. Please don't use AI to report issues since they tend to be way way too verbose and it cost too much time to read it. Supply output logging if relevant.
 
 **To Reproduce**
 Steps to reproduce the behavior:
