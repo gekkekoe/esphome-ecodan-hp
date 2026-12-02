@@ -95,7 +95,8 @@ select:
 
             climate::Climate *v_climate = nullptr;
             for (auto *c : App.get_climates()) {
-              if (c->get_name() == "Virtual Thermostat z1") {
+              bool hit = c->name_equals(esphome::StringRef("Virtual Thermostat z1"));
+              if (hit) {
                 v_climate = c;
                 break;
               }
