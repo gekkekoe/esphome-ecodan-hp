@@ -190,7 +190,9 @@
                 The <b>virtual thermostat</b> is the thermostat of this zone in every scenario. To
                 check the wiring between the Asgard board and the heat pump this page switches it off
                 for a moment and closes the zone contact <b>by hand</b>: R1 to <b>IN1</b> for zone 1,
-                R2 to <b>IN6</b> for zone 2. Nothing else drives that contact while you test.
+                R2 to <b>IN6</b> for zone 2. Nothing else drives that contact while you test, and
+                each direction is judged by what the heat pump reports for that input — not by what
+                this page commanded.
             </div>
             <div class="sub-label">Zone</div>
             <div class="option-card selected" id="pick-z1" onclick="pickZone('z1')">
@@ -664,22 +666,30 @@ function render() {
     document.getElementById('btn-close').textContent = 'Turn on ' + hw;
     document.getElementById('btn-open').textContent = 'Turn off ' + hw;
     document.getElementById('btn-heat').textContent = 'Set zone to ' + (HW_MODE[ZONE] === 'cool' ? 'COOL' : 'HEAT');
+    // What this step tests is not what the board commanded but what the heat
+    // pump saw: vt_relay is the page's own order, status_in1/6_request is the
+    // pump reporting its own input. A direction counts only when the pump
+    // agrees; a wire broken between R1 and IN1 must fail here, not pass.
+    const IN_SHORT = (ZONE === 'z1') ? 'IN1' : 'IN6';
     const seen = TEST_SEEN[ZONE];
-    if (relayOn()) seen.on = true;
-    else if (seen.on) seen.off = true;
+    if (relayOn() && req === true) seen.on = true;
+    else if (seen.on && !relayOn() && req === false) seen.off = true;
     const obsOn = document.getElementById('obs-on');
     obsOn.className = 'obs' + (seen.on ? ' ok' : '');
     obsOn.innerHTML = relayOn()
-        ? '<b>Walk to the heat pump now</b> and look at it: it must really be <b>' + hw + '</b>. Once you have confirmed that at the unit, press <b>Turn off ' + hw + '</b>.'
-        : (seen.on ? 'The ' + hw + ' came on.' : 'Press the button, then watch the heat pump: it must start ' + hw + '.');
+        ? (req === true
+            ? 'The contact is closed and the heat pump reports <b>' + IN_SHORT + ' ON</b> — it sees the request. Watch it start <b>' + hw + '</b>, then press <b>Turn off ' + hw + '</b>.'
+            : 'The board closed the contact, but the heat pump does <b>not</b> report <b>' + IN_SHORT + '</b> yet. If this stays off for more than a few seconds, the wire between the board and ' + IN_SHORT + ' is the thing to check.')
+        : (seen.on ? 'The contact opened and the heat pump saw <b>' + IN_SHORT + '</b> fall.' : 'Press the button: the heat pump must report <b>' + IN_SHORT + ' ON</b> and start ' + hw + '.');
     const obsOff = document.getElementById('obs-off');
     obsOff.className = 'obs' + (seen.off ? ' ok' : '');
     obsOff.innerHTML = !seen.on
         ? 'Turn the ' + hw + ' on first.'
         : (relayOn()
-            ? 'Now press it and <b>watch the heat pump stop</b>.'
-            : 'The heat pump stopped.');
-    document.getElementById('close-desc').innerHTML = 'Test both directions of the wiring: switch the <b>' + hw + '</b> on by hand, watch the heat pump, then switch it off again.';
+            ? 'Now press it: the heat pump must let go of <b>' + hw + '</b> and report <b>' + IN_SHORT + ' OFF</b>.'
+            : (req === false ? 'The heat pump reports <b>' + IN_SHORT + ' OFF</b> — this direction is proven.'
+                             : 'The contact is open; waiting for the heat pump to report <b>' + IN_SHORT + ' OFF</b>.'));
+    document.getElementById('close-desc').innerHTML = 'Test both directions of the wiring: switch the <b>' + hw + '</b> on by hand, then off again. The heat pump\'s own <b>' + IN_SHORT + '</b> report decides each direction — not this page.';
     document.getElementById('close-box').innerHTML =
         (!actOk
             ? 'The heat pump has not reported a valid <b>Actual Operation</b> yet — it says <b>' + pumpActionRaw() + '</b>. Nothing on this step can be judged until that number is valid. '
@@ -710,10 +720,12 @@ function render() {
                 : (!flowOk
                     ? flowNote
                     : (!seen.on
-                        ? 'Press <b>Turn on ' + hw + '</b> first.'
+                        ? (relayOn()
+                            ? 'The contact is closed; <b>Next</b> waits for the heat pump to report <b>' + IN_SHORT + ' ON</b>.'
+                            : 'Press <b>Turn on ' + hw + '</b> first.')
                         : (!seen.off
-                            ? 'Now press <b>Turn off ' + hw + '</b> — <b>Next</b> unlocks when both directions worked.'
-                            : 'Both directions worked — <b>Next</b> is unlocked.'))))));
+                            ? 'Now press <b>Turn off ' + hw + '</b> — <b>Next</b> unlocks when the heat pump has confirmed both directions.'
+                            : 'Both directions confirmed by the heat pump\'s own <b>' + IN_SHORT + '</b> report — <b>Next</b> is unlocked.'))))));
     document.getElementById('auto-note').textContent = (mode === null) ? 'Waiting for data…'
         : (isOff() ? 'Zone is still OFF; press Set zone to ' + (HW_MODE[ZONE] === 'cool' ? 'COOL' : 'HEAT') + ' to hand it back.'
                    : 'Zone runs automatically again, action: ' + (S[ACTION_KEYS[ZONE]] || '–') + '.');
