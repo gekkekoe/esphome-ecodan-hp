@@ -126,17 +126,28 @@ namespace ecodan
             break;
         case GetType::DATETIME_FIRMWARE:
             {
+                // The FTC clock publishes hour==24 for a poll cycle or two
+                // around its own midnight (observed: 26-11-05 24:00:05); mktime()
+                // would roll that into the next day, or the day after when the
+                // day byte already advanced (issue #456). Clamp to end of the
+                // raw day so the day key follows the day byte.
+                uint8_t hour = res[4], min = res[5], sec = res[6];
+                if (hour > 23) {
+                    hour = 23; min = 59; sec = 59;
+                    ESP_LOGI("ecodan.trace", "clock hour out of range, clamped to 23:59:59: %04d-%02d-%02d %02d:%02d:%02d",
+                             2000 + res[1], res[2], res[3], res[4], res[5], res[6]);
+                }
                 if (res[1] + 100 != status.ControllerDateTime.tm_year || res[2] != status.ControllerDateTime.tm_mon + 1 || res[3] != status.ControllerDateTime.tm_mday) {
-                    ESP_LOGI(TAG, "Date %04d-%02d-%02d, bytes %02X %02X %02X %02X %02X %02X %02X %02X, stored %04d-%02d-%02d",
+                    ESP_LOGI("ecodan.trace", "Date %04d-%02d-%02d, bytes %02X %02X %02X %02X %02X %02X %02X %02X, stored %04d-%02d-%02d",
                              2000 + res[1], res[2], res[3], res[1], res[2], res[3], res[4], res[5], res[6], res[7], res[8],
                              1900 + status.ControllerDateTime.tm_year, status.ControllerDateTime.tm_mon + 1, status.ControllerDateTime.tm_mday);
                 }
                 status.ControllerDateTime.tm_year = 100 + res[1];
                 status.ControllerDateTime.tm_mon = res[2] - 1;
                 status.ControllerDateTime.tm_mday = res[3];
-                status.ControllerDateTime.tm_hour = res[4];
-                status.ControllerDateTime.tm_min = res[5];
-                status.ControllerDateTime.tm_sec = res[6];                    
+                status.ControllerDateTime.tm_hour = hour;
+                status.ControllerDateTime.tm_min = min;
+                status.ControllerDateTime.tm_sec = sec;
                 status.ControllerDateTime.tm_isdst = -1; 
                 mktime(&status.ControllerDateTime);
 
