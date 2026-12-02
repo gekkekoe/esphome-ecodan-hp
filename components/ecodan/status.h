@@ -313,8 +313,16 @@ namespace ecodan
         }
 
         bool should_guard_primary_feed_temp() const {
-            // Mixing tank with THW10 and without mixing valve need to step limit on primary feed
-            return has_mixing_tank() && !has_mixing_valve() && !std::isnan(MixingTankTemperature);
+            if (has_mixing_tank()) {
+                // Mixing tank with THW10 and without mixing valve need to step limit on primary feed
+                if (!has_mixing_valve() && !std::isnan(MixingTankTemperature))
+                    return true;
+                // ftc5 and lower do not have mixing tank
+                if (is_ftc5_or_lower() && has_mixing_valve())
+                    return true;
+            }
+
+            return false;
         }
 
         CONTROLLER_FLAG get_svc_flags() const
