@@ -154,7 +154,6 @@ bool EcodanDashboard::canHandle(AsyncWebServerRequest *request) const {
           url == "/dashboard/setup" ||
           url == "/dashboard/state" || url == "/dashboard/set" ||
           url == "/dashboard/history" || url == "/dashboard/odin" ||
-          url == "/dashboard/export/hourly" || url == "/dashboard/export/physics" ||
           url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js");
 }
 
@@ -170,8 +169,6 @@ void EcodanDashboard::handleRequest(AsyncWebServerRequest *request) {
   else if (url == "/dashboard/state")                   handle_state_(request);
   else if (url == "/dashboard/set")                     handle_set_(request);
   else if (url == "/dashboard/history")                 handle_history_request_(request);
-  else if (url == "/dashboard/export/hourly")        handle_export_hourly_(request);
-  else if (url == "/dashboard/export/physics")       handle_export_physics_(request);
   else if (url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js") {
     handle_js_(request);
   }
@@ -1219,10 +1216,6 @@ void EcodanDashboard::record_history_() {
 void EcodanDashboard::handle_history_request_(AsyncWebServerRequest *request) {
   httpd_req_t *req = *request;
   
-  bool is_hourly = false;
-  if (request->hasParam("type") && request->getParam("type")->value() == "hour") {
-      is_hourly = true;
-  }
 
   // ── 1. Parse optional ?from=<unix>&to=<unix> query params ──
   uint32_t from_ts = 0, to_ts = 0;
@@ -1252,138 +1245,9 @@ void EcodanDashboard::handle_history_request_(AsyncWebServerRequest *request) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
   httpd_resp_set_hdr(req, "Connection", "close");
 
-  // Route to the appropriate helper
-  if (is_hourly) {
-      send_hourly_history_(req, from_ts, to_ts);
-  } else {
-      send_minute_history_(req, from_ts, to_ts);
-  }
-}
-
-void EcodanDashboard::send_hourly_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts) {
-    size_t current_h_count, current_h_head;
-    if (history_mutex_ == NULL || xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) != pdTRUE) {
-        httpd_resp_send_chunk(req, "[]", 2);
-        httpd_resp_send_chunk(req, nullptr, 0);
-        return;
-    }
-    current_h_count = hourly_count_;
-    current_h_head  = hourly_head_;
-    xSemaphoreGive(history_mutex_);
-
-    FILE *f = fopen(LFS_HOURLY_PATH, "rb");
-    if (!f || current_h_count == 0) {
-        if (f) fclose(f);
-        httpd_resp_send_chunk(req, "[]", 2);
-        httpd_resp_send_chunk(req, nullptr, 0);
-        return;
-    }
-
-    const size_t oldest_h = (current_h_count == MAX_HOURLY)
-                              ? current_h_head
-                              : (current_h_head + MAX_HOURLY - current_h_count) % MAX_HOURLY;
-
-    // Binary search: first record with timestamp >= from_ts
-    size_t lo = 0, hi = current_h_count;
-    if (from_ts > 0) {
-        while (lo < hi) {
-            size_t mid = (lo + hi) / 2;
-            size_t fidx = (oldest_h + mid) % MAX_HOURLY;
-            uint32_t ts = 0;
-            fseek(f, (long)(LFS_DATA_OFFSET + fidx * sizeof(HourlyRecord)), SEEK_SET);
-            fread(&ts, sizeof(uint32_t), 1, f);
-            if (ts < from_ts) lo = mid + 1; else hi = mid;
-        }
-    }
-    const size_t first_h = lo;
-
-    // Binary search: one past last record with timestamp <= to_ts
-    lo = first_h; hi = current_h_count;
-    if (to_ts > 0) {
-        while (lo < hi) {
-            size_t mid = (lo + hi) / 2;
-            size_t fidx = (oldest_h + mid) % MAX_HOURLY;
-            uint32_t ts = 0;
-            fseek(f, (long)(LFS_DATA_OFFSET + fidx * sizeof(HourlyRecord)), SEEK_SET);
-            fread(&ts, sizeof(uint32_t), 1, f);
-            if (ts <= to_ts) lo = mid + 1; else hi = mid;
-        }
-    }
-    const size_t last_h = lo;
-
-    if (httpd_resp_send_chunk(req, "[", 1) != ESP_OK) { fclose(f); return; }
-
-    constexpr size_t H_BATCH = 16;
-    auto hbatch_mem = std::unique_ptr<HourlyRecord[]>(new HourlyRecord[H_BATCH]);
-    HourlyRecord* hbatch = hbatch_mem.get();
-
-    // 2KB Output buffer
-    constexpr size_t OUT_BUF_SIZE = 2048;
-    auto out_buf = std::unique_ptr<char[]>(new char[OUT_BUF_SIZE]);
-    int out_len = 0;
-
-    auto flush_out = [&]() -> bool {
-        if (out_len <= 0) return true;
-        bool ok = (httpd_resp_send_chunk(req, out_buf.get(), out_len) == ESP_OK);
-        out_len = 0;
-        return ok;
-    };
-
-    bool first = true;
-    auto send_h_segment = [&](size_t file_pos, size_t n) -> bool {
-        if (fseek(f, (long)(LFS_DATA_OFFSET + file_pos * sizeof(HourlyRecord)), SEEK_SET) != 0)
-            return false;
-        size_t done = 0;
-        while (done < n) {
-            size_t chunk = std::min(n - done, H_BATCH);
-            size_t got   = fread(hbatch, sizeof(HourlyRecord), chunk, f);
-            for (size_t j = 0; j < got; j++) {
-                if (hbatch[j].timestamp == 0 || hbatch[j].timestamp <= 1000000000UL) continue;
-                
-                if (out_len + 200 >= OUT_BUF_SIZE) {
-                    if (!flush_out()) return false;
-                }
-
-                if (!first) out_buf.get()[out_len++] = ',';
-                first = false;
-
-                int len = snprintf(out_buf.get() + out_len, OUT_BUF_SIZE - out_len,
-                    "[%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]",
-                    hbatch[j].timestamp, hbatch[j].avg_outside,
-                    hbatch[j].total_cons, hbatch[j].total_prod,
-                    hbatch[j].odin_heat_loss, hbatch[j].odin_cop,
-                    hbatch[j].odin_cost, hbatch[j].odin_solar,
-                    hbatch[j].exp_cons, hbatch[j].exp_prod,
-                    hbatch[j].exp_room_temp, hbatch[j].actual_room_temp,
-                    hbatch[j].actual_dhw_cons, hbatch[j].actual_dhw_prod,
-                    hbatch[j].actual_standby_cons, hbatch[j].price,
-                    hbatch[j].weather, hbatch[j].batt_discharge,
-                    hbatch[j].op_mode, hbatch[j].sched_base,
-                    hbatch[j].sched_min, hbatch[j].sched_max,
-                    hbatch[j].exp_solar_kwh, hbatch[j].decision_reason,
-                    hbatch[j].exp_room_temp_z2, hbatch[j].actual_room_temp_z2);
-                out_len += len;
-            }
-            done += got;
-            if (got < chunk) break;
-            vTaskDelay(pdMS_TO_TICKS(2));
-        }
-        return true;
-    };
-
-    if (first_h < last_h) {
-        const size_t count    = last_h - first_h;
-        const size_t seg1_pos = (oldest_h + first_h) % MAX_HOURLY;
-        const size_t seg1_len = std::min(count, MAX_HOURLY - seg1_pos);
-        const size_t seg2_len = count - seg1_len;
-        if (!send_h_segment(seg1_pos, seg1_len)) { fclose(f); return; }
-        if (seg2_len > 0 && !send_h_segment(0, seg2_len)) { fclose(f); return; }
-    }
-
-    flush_out();
-    fclose(f);
-    httpd_resp_send_chunk(req, "]", 1);
-    httpd_resp_send_chunk(req, nullptr, 0);
+  // The minute archive is the only history this endpoint still has: the
+  // hourly ring retired with the Asgard box (see setup_lfs).
+  send_minute_history_(req, from_ts, to_ts);
 }
 
 void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts) {
@@ -1522,155 +1386,6 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
     flush_out();
     httpd_resp_send_chunk(req, "]", 1);
     httpd_resp_send_chunk(req, nullptr, 0);
-}
-
-void EcodanDashboard::handle_export_hourly_(AsyncWebServerRequest *request) {
-  httpd_req_t *req = *request;
-
-  size_t count, head;
-  if (history_mutex_ == NULL ||
-      xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) != pdTRUE) {
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, "{\"error\":\"busy\"}", HTTPD_RESP_USE_STRLEN);
-    return;
-  }
-  count = hourly_count_;
-  head  = hourly_head_;
-  xSemaphoreGive(history_mutex_);
-
-  if (count == 0) {
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, "{\"error\":\"no archive\"}", HTTPD_RESP_USE_STRLEN);
-    return;
-  }
-
-  FILE *f = fopen(LFS_HOURLY_PATH, "rb");
-  if (!f) {
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, "{\"error\":\"archive unreadable\"}", HTTPD_RESP_USE_STRLEN);
-    return;
-  }
-
-  httpd_resp_set_status(req, "200 OK");
-  httpd_resp_set_type(req, "application/octet-stream");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=asgard_history_backup.bin");
-  httpd_resp_set_hdr(req, "Connection", "close");
-
-  // The export header describes the chronological layout: head == count, so
-  // the box can validate the stream and know how many records to expect.
-  // max_records identifies the ring size (the box truncates to its own).
-  CircularFileHeader hdr{};
-  hdr.magic       = HISTORY_MAGIC;
-  hdr.version     = HISTORY_VERSION;
-  hdr.record_size = sizeof(HourlyRecord);
-  hdr.max_records = MAX_HOURLY;
-  hdr.head        = count;
-  hdr.count       = count;
-  if (httpd_resp_send_chunk(req, (const char *)&hdr, sizeof(hdr)) != ESP_OK) {
-    fclose(f);
-    return;
-  }
-
-  const size_t oldest = (count == MAX_HOURLY) ? head
-                                              : (head + MAX_HOURLY - count) % MAX_HOURLY;
-  const size_t seg1   = std::min(count, MAX_HOURLY - oldest);
-  const size_t seg2   = count - seg1;
-
-  constexpr size_t BATCH = 16;  // 16 * 64 B = 1 KB
-  // Heap, not stack: the httpd task stack is too small for a 1 KB array.
-  auto batch_mem = std::unique_ptr<HourlyRecord[]>(new HourlyRecord[BATCH]);
-  HourlyRecord* batch = batch_mem.get();
-
-  auto send_segment = [&](size_t file_pos, size_t n) -> bool {
-    if (n == 0) return true;
-    if (fseek(f, (long)(LFS_DATA_OFFSET + file_pos * sizeof(HourlyRecord)), SEEK_SET) != 0)
-      return false;
-    size_t done = 0;
-    while (done < n) {
-      size_t chunk = std::min(n - done, BATCH);
-      size_t got   = fread(batch, sizeof(HourlyRecord), chunk, f);
-      if (got == 0) return false;
-      if (httpd_resp_send_chunk(req, (const char *)batch, got * sizeof(HourlyRecord)) != ESP_OK)
-        return false;
-      done += got;
-      vTaskDelay(pdMS_TO_TICKS(2));
-    }
-    return true;
-  };
-
-  const bool ok = send_segment(oldest, seg1) && send_segment(0, seg2);
-  fclose(f);
-  if (!ok) {
-    // Client went away; the box will see a truncated stream and reject the
-    // import. Nothing to clean up on this side (read-only endpoint).
-    ESP_LOGW(TAG, "export hourly: stream interrupted");
-    return;
-  }
-  httpd_resp_send_chunk(req, nullptr, 0);
-  ESP_LOGI(TAG, "export hourly: %lu records sent", (unsigned long)count);
-}
-
-void EcodanDashboard::handle_export_physics_(AsyncWebServerRequest *request) {
-  httpd_req_t *req = *request;
-
-  httpd_resp_set_status(req, "200 OK");
-  httpd_resp_set_type(req, "application/json");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=asgard_physics_backup.json");
-  httpd_resp_set_hdr(req, "Connection", "close");
-
-  // The raw_* entities are the pump's EMA'd "typical day" values - the same
-  // numbers the box's learning step starts from. Absent pointers (single-zone
-  // builds), NaN (never learned) and "not measured" zeros are omitted; the
-  // box's import only writes the keys it receives.
-  char buf[96];
-  auto send_part = [&](const char *s, size_t n) -> bool {
-    return httpd_resp_send_chunk(req, s, n) == ESP_OK;
-  };
-
-  if (!send_part("{", 1)) return;
-  bool first = true;
-  auto add = [&](const char *key, number::Number *n, float min_ok) -> bool {
-    if (n == nullptr) return true;
-    const float v = n->state;
-    if (std::isnan(v) || v <= min_ok) return true;
-    int len = snprintf(buf, sizeof(buf), "%s\"%s\":%.6g",
-                       first ? "" : ",", key, (double)v);
-    if (len < 0 || (size_t)len >= sizeof(buf)) {
-      ESP_LOGW(TAG, "export physics: %s truncated, skipping", key);
-      return true;
-    }
-    first = false;
-    return send_part(buf, (size_t)len);
-  };
-
-  bool ok = true;
-  ok = ok && add("raw_heat_produced",         num_raw_heat_produced_,         -0.001f);
-  ok = ok && add("raw_elec_consumed",         num_raw_elec_consumed_,         -0.001f);
-  ok = ok && add("raw_runtime_hours",         num_raw_runtime_hours_,         -0.001f);
-  ok = ok && add("raw_avg_outside_temp",      num_raw_avg_outside_temp_,      -100.0f);
-  ok = ok && add("raw_avg_room_temp",         num_raw_avg_room_temp_,         -100.0f);
-  ok = ok && add("raw_delta_room_temp",       num_raw_delta_room_temp_,       -100.0f);
-  ok = ok && add("raw_cool_produced",         num_raw_cool_produced_,         -0.001f);
-  ok = ok && add("raw_cool_elec_consumed",    num_raw_cool_elec_consumed_,    -0.001f);
-  ok = ok && add("raw_cool_runtime_hours",    num_raw_cool_runtime_hours_,    -0.001f);
-  ok = ok && add("raw_cool_avg_outside_temp", num_raw_cool_avg_outside_temp_, -100.0f);
-  ok = ok && add("raw_cool_avg_room_temp",    num_raw_cool_avg_room_temp_,    -100.0f);
-  ok = ok && add("raw_hl_tm_product",         num_raw_hl_tm_product_,         0.0f);   // 0 = not measured
-  ok = ok && add("raw_solar_factor",          num_raw_solar_factor_,          0.0f);   // 0 = not learned
-  ok = ok && add("raw_heat_produced_z2",      num_raw_heat_produced_z2_,      -0.001f);
-  ok = ok && add("raw_elec_consumed_z2",      num_raw_elec_consumed_z2_,      -0.001f);
-  ok = ok && add("raw_runtime_hours_z2",      num_raw_runtime_hours_z2_,      -0.001f);
-  ok = ok && add("raw_avg_room_temp_z2",      num_raw_avg_room_temp_z2_,      -100.0f);
-  ok = ok && add("raw_delta_room_temp_z2",    num_raw_delta_room_temp_z2_,    -100.0f);
-  ok = ok && add("raw_cool_produced_z2",      num_raw_cool_produced_z2_,      -0.001f);
-  ok = ok && add("raw_cool_elec_consumed_z2", num_raw_cool_elec_consumed_z2_, -0.001f);
-  ok = ok && add("raw_cool_runtime_hours_z2", num_raw_cool_runtime_hours_z2_, -0.001f);
-  ok = ok && add("raw_cool_avg_room_temp_z2", num_raw_cool_avg_room_temp_z2_, -100.0f);
-  ok = ok && send_part("}", 1);
-  if (ok) send_part(nullptr, 0);
-  else ESP_LOGW(TAG, "export physics: stream interrupted");
 }
 
 

@@ -382,30 +382,6 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void set_solver_kwh_meter_feedback_source(select::Select *s) { solver_kwh_meter_feedback_source_ = s; }
   void set_solver_kwh_meter_feedback(number::Number *n)       { solver_kwh_meter_feedback_ = n; }
 
-  void set_num_raw_heat_produced(number::Number *n)           { num_raw_heat_produced_ = n; }
-  void set_num_raw_elec_consumed(number::Number *n)           { num_raw_elec_consumed_ = n; }
-  void set_num_raw_runtime_hours(number::Number *n)           { num_raw_runtime_hours_ = n; }
-  void set_num_raw_avg_outside_temp(number::Number *n)        { num_raw_avg_outside_temp_ = n; }
-  void set_num_raw_avg_room_temp(number::Number *n)           { num_raw_avg_room_temp_ = n; }
-  void set_num_raw_delta_room_temp(number::Number *n)         { num_raw_delta_room_temp_ = n; }
-  void set_num_raw_hl_tm_product(number::Number *n)           { num_raw_hl_tm_product_ = n; }
-  void set_num_raw_solar_factor(number::Number *n)            { num_raw_solar_factor_ = n; }
-  void set_num_raw_heat_produced_z2(number::Number *n)    { num_raw_heat_produced_z2_ = n; }
-  void set_num_raw_elec_consumed_z2(number::Number *n)    { num_raw_elec_consumed_z2_ = n; }
-  void set_num_raw_runtime_hours_z2(number::Number *n)    { num_raw_runtime_hours_z2_ = n; }
-  void set_num_raw_avg_room_temp_z2(number::Number *n)    { num_raw_avg_room_temp_z2_ = n; }
-  void set_num_raw_delta_room_temp_z2(number::Number *n)  { num_raw_delta_room_temp_z2_ = n; }
-
-  void set_num_raw_cool_produced(number::Number *v)           { num_raw_cool_produced_ = v; }
-  void set_num_raw_cool_elec_consumed(number::Number *v)      { num_raw_cool_elec_consumed_ = v; }
-  void set_num_raw_cool_runtime_hours(number::Number *v)      { num_raw_cool_runtime_hours_ = v; }
-  void set_num_raw_cool_avg_outside_temp(number::Number *v)   { num_raw_cool_avg_outside_temp_ = v; }
-  void set_num_raw_cool_avg_room_temp(number::Number *v)      { num_raw_cool_avg_room_temp_ = v; }
-  void set_num_raw_cool_produced_z2(number::Number *n)    { num_raw_cool_produced_z2_ = n; }
-  void set_num_raw_cool_elec_consumed_z2(number::Number *n) { num_raw_cool_elec_consumed_z2_ = n; }
-  void set_num_raw_cool_runtime_hours_z2(number::Number *n) { num_raw_cool_runtime_hours_z2_ = n; }
-  void set_num_raw_cool_avg_room_temp_z2(number::Number *n) { num_raw_cool_avg_room_temp_z2_ = n; }
-
 
   // AsyncWebHandler
   bool canHandle(AsyncWebServerRequest *request) const override;
@@ -565,28 +541,6 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   select::Select *solver_kwh_meter_feedback_source_{nullptr};
   number::Number *solver_kwh_meter_feedback_{nullptr};
 
-  number::Number *num_raw_heat_produced_{nullptr};
-  number::Number *num_raw_elec_consumed_{nullptr};
-  number::Number *num_raw_runtime_hours_{nullptr};
-  number::Number *num_raw_avg_outside_temp_{nullptr};
-  number::Number *num_raw_avg_room_temp_{nullptr};
-  number::Number *num_raw_delta_room_temp_{nullptr};
-  number::Number *num_raw_hl_tm_product_{nullptr};
-  number::Number *num_raw_solar_factor_{nullptr};
-  number::Number *num_raw_heat_produced_z2_{nullptr};
-  number::Number *num_raw_elec_consumed_z2_{nullptr};
-  number::Number *num_raw_runtime_hours_z2_{nullptr};
-  number::Number *num_raw_avg_room_temp_z2_{nullptr};
-  number::Number *num_raw_delta_room_temp_z2_{nullptr};
-  number::Number *num_raw_cool_produced_{nullptr};
-  number::Number *num_raw_cool_elec_consumed_{nullptr};
-  number::Number *num_raw_cool_runtime_hours_{nullptr};
-  number::Number *num_raw_cool_avg_outside_temp_{nullptr};
-  number::Number *num_raw_cool_avg_room_temp_{nullptr};
-  number::Number *num_raw_cool_produced_z2_{nullptr};
-  number::Number *num_raw_cool_elec_consumed_z2_{nullptr};
-  number::Number *num_raw_cool_runtime_hours_z2_{nullptr};
-  number::Number *num_raw_cool_avg_room_temp_z2_{nullptr};
   number::Number *num_legionella_dhw_setpoint_{nullptr};
 
   sensor::Sensor *ow_sensor_[OW_PROBE_COUNT]{nullptr};
@@ -622,8 +576,6 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   uint32_t          last_history_time_{0};
   uint32_t          last_header_persist_ms_{0};   // head/count bookmark, see LFS_HEADER_PERSIST_MS
 
-  size_t hourly_head_{0};
-  size_t hourly_count_{0};
 
   void setup_lfs();
   static void lfs_task_(void* arg);
@@ -646,10 +598,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
 
   void record_history_();
   void handle_history_request_(AsyncWebServerRequest *request);
-  void send_hourly_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts);
   void send_minute_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts);
-  void handle_export_hourly_(AsyncWebServerRequest *request);
-  void handle_export_physics_(AsyncWebServerRequest *request);
   void handle_js_(AsyncWebServerRequest *request);
   void send_chunked_(AsyncWebServerRequest *request, const char *content_type,
                      const uint8_t *data, size_t length, const char *cache_control);

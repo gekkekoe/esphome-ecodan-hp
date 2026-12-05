@@ -183,25 +183,3 @@ substitutions:
   solver_kwh_meter_feedback: Lectura del comptador de kWh
   solver_kwh_meter_option_internal: "Comptador d'energia intern"
   solver_kwh_meter_feedback_source: "Font del comptador d'energia"
-  num_raw_heat_produced: Calor produïda en brut (kWh)
-  num_raw_elec_consumed: Electricitat consumida en brut (kWh)
-  num_raw_runtime_hours: Temps de funcionament en brut (hores)
-  num_raw_avg_outside_temp: "Temp. exterior mitjana en brut (°C)"
-  num_raw_avg_room_temp: "Temp. ambient mitjana en brut (°C)"
-  num_raw_delta_room_temp: "Delta temp. ambient en brut (°C)"
-  num_raw_hl_tm_product: "Producte HL×TM en brut"
-  num_raw_solar_factor: Factor de guany solar passiu
-  num_raw_cool_produced: Fred produït en brut
-  num_raw_cool_elec_consumed: Electricitat consumida en fred en brut
-  num_raw_cool_runtime_hours: Temps de funcionament en fred en brut
-  num_raw_cool_avg_outside_temp: Temp. exterior mitjana en fred en brut
-  num_raw_cool_avg_room_temp: Temp. ambient mitjana en fred en brut
-  num_raw_heat_produced_z2: Calor produïda en brut Z2
-  num_raw_elec_consumed_z2: Electricitat consumida en brut Z2
-  num_raw_runtime_hours_z2: Temps de funcionament en brut Z2 (hores)
-  num_raw_avg_room_temp_z2: "Temp. ambient mitjana en brut Z2 (°C)"
-  num_raw_delta_room_temp_z2: "Delta temp. ambient en brut Z2 (°C)"
-  num_raw_cool_produced_z2: Fred produït en brut Z2
-  num_raw_cool_elec_consumed_z2: Electricitat consumida en fred en brut Z2
-  num_raw_cool_runtime_hours_z2: Temps de funcionament en fred en brut Z2
-  num_raw_cool_avg_room_temp_z2: Temp. ambient mitjana en fred en brut Z2

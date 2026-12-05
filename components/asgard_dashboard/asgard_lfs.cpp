@@ -207,8 +207,13 @@ void EcodanDashboard::setup_lfs() {
     // overwrite the newest records of the last hour instead of the oldest.
     lfs_helper::repair_head(LFS_MINUTES_PATH, MAX_MINUTES, history_head_, history_count_);
 
-    lfs_helper::init_circular_file(LFS_HOURLY_PATH, sizeof(HourlyRecord),
-                                   MAX_HOURLY, hourly_head_, hourly_count_);
+    // The hourly ring retired with the Asgard box: the migration left no writer
+    // for it and the UI never asks for type=hour. The stale file pre-allocates
+    // 1,68 MB of flash (init zero-fills the whole ring), so reclaim it once here
+    // and never (re)create it.
+    if (remove("/lfs/history_hour.bin") == 0) {
+        ESP_LOGI(TAG_LFS, "LFS: reclaimed the retired hourly archive");
+    }
 
 }
 
