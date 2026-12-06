@@ -64,13 +64,8 @@ namespace esphome
                 if (!status.is_auto_adaptive_heating(ez))
                     return;
 
-                // Trail already when nearly at the DHW target: within 1 °C of it.
-
-                float trail_ref = status.get_tank_temperature();
-                if (isnan(trail_ref))
-                    trail_ref = actual_flow_temp;
                 if (std::isnan(status.DhwFlowTemperatureSetPoint) ||
-                    (status.DhwFlowTemperatureSetPoint - trail_ref) > 1.0f)
+                    (status.DhwFlowTemperatureSetPoint - actual_flow_temp) > 1.0f)
                     return;
 
                 adjusted_flow += 0.5f;
