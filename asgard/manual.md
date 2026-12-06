@@ -59,9 +59,11 @@ While Asgard is highly capable, it is important to set the right expectations re
 
   | FTC board | Status |
   |-----------|--------|
-  | **FTC4 (firmware ≥ 12.01)** | Supported — not all commands are available |
+  | **FTC4 (firmware ≥ 12.01)** | Supported — not all commands are available. Setting DHW setpoint does not work, and FTC5 limitations also apply |
   | **FTC5** | Supported — **no real-time energy consumption** reporting. Asgard falls back to the daily reported consumption, so the per-hour energy bars in the dashboard will not display a value. If you need hourly energy data, install an energy meter and link it in Home Assistant. |
   | **FTC6 / FTC7** | Full support |
+
+> **Note:** When a Melcloud or Procon is connected to the proxy port, some data (service code: fan speed, compressor starts, liquid pipe temps, discharge temp and discharge superheat) are not retrieved
 
 > **Note:** Some SUZ units do not support service codes and will not show certain sensors (compressor starts, liquid pipe, ...).
 
