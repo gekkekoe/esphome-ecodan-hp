@@ -7,13 +7,14 @@ namespace asgard_dashboard {
 
 // ── File paths ────────────────────────────────────────────────────────────────
 inline constexpr const char* LFS_MINUTES_PATH = "/lfs/history_mins.bin";
+inline constexpr const char* LFS_MINUTES_BAK_SUFFIX = ".bak";
 
 // ── Magic numbers / versioning ────────────────────────────────────────────────
 inline constexpr uint32_t HISTORY_MAGIC   = 0xDA741001UL;
-inline constexpr uint16_t HISTORY_VERSION = 1;
+inline constexpr uint16_t HISTORY_VERSION = 2;
 
 // ── Buffer / capacity constants ───────────────────────────────────────────────
-inline constexpr size_t MAX_MINUTES     = 10080; // 7 days  × 24h × 60min
+inline constexpr size_t MAX_MINUTES     = 43200; // 30 days × 24h × 60min
 inline constexpr size_t LFS_FLUSH_COUNT = 5;    // flush every 5 minute-records
 inline constexpr size_t LFS_DATA_OFFSET = 64;    // file header is exactly 64 bytes
 
@@ -45,13 +46,12 @@ struct MinuteRecord {
 static_assert(sizeof(MinuteRecord) == 64, "MinuteRecord must be 64 bytes");
 
 // ── Circular-buffer file header (64 bytes) ────────────────────────────────────
-// Describes the minute-history ring. record_size and max_records are checked
-// against the compile-time constants on mount; a mismatch recreates the file.
+// Describes the minute-history ring; a ring smaller than MAX_MINUTES runs at its own max_records.
 struct CircularFileHeader {
     uint32_t magic;        // HISTORY_MAGIC
     uint16_t version;      // HISTORY_VERSION
     uint16_t record_size;  // sizeof(MinuteRecord)
-    uint32_t max_records;  // MAX_MINUTES
+    uint32_t max_records;  // ring size in force
     uint32_t head;         // write-head index (circular buffer)
     uint32_t count;        // number of valid records currently stored
     uint8_t  reserved[44]; // pad to exactly 64 bytes

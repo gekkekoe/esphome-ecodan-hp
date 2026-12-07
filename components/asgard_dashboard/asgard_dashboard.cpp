@@ -1218,12 +1218,12 @@ void EcodanDashboard::record_history_() {
   if (history_mutex_ != NULL && xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
       last_hist_prod_ = rec.prod;  // update carry-forward
       lfs_write_buf_[lfs_write_buf_count_++] = rec;
-      history_head_  = (history_head_ + 1) % MAX_MINUTES;
-      if (history_count_ < MAX_MINUTES) history_count_++;
+      history_head_  = (history_head_ + 1) % history_max_;
+      if (history_count_ < history_max_) history_count_++;
 
       if (lfs_write_buf_count_ >= LFS_FLUSH_COUNT) {
           // Snapshot for lfs_task_; compute where in the file to write
-          flush_write_pos = (history_head_ + MAX_MINUTES - LFS_FLUSH_COUNT) % MAX_MINUTES;
+          flush_write_pos = (history_head_ + history_max_ - LFS_FLUSH_COUNT) % history_max_;
           memcpy(lfs_flush_snap_, lfs_write_buf_, LFS_FLUSH_COUNT * sizeof(MinuteRecord));
           lfs_flush_snap_count_ = LFS_FLUSH_COUNT;
           lfs_flush_write_pos_  = flush_write_pos;
@@ -1305,13 +1305,13 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
     }
 
     auto rec_offset = [](size_t idx) -> long { return (long)(LFS_DATA_OFFSET + idx * sizeof(MinuteRecord)); };
-    const size_t oldest_idx = (current_count == MAX_MINUTES) ? current_head : (current_head + MAX_MINUTES - current_count) % MAX_MINUTES;
+    const size_t oldest_idx = (current_count == history_max_) ? current_head : (current_head + history_max_ - current_count) % history_max_;
 
     size_t lo = 0, hi = current_count;
     if (f && current_count > 0) {
         while (lo < hi) {
             size_t mid = (lo + hi) / 2;
-            size_t file_idx = (oldest_idx + mid) % MAX_MINUTES;
+            size_t file_idx = (oldest_idx + mid) % history_max_;
             uint32_t ts = 0;
             fseek(f, rec_offset(file_idx), SEEK_SET);
             fread(&ts, sizeof(uint32_t), 1, f);
@@ -1324,7 +1324,7 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
     if (f && current_count > first_idx) {
         while (lo2 < hi2) {
             size_t mid = (lo2 + hi2) / 2;
-            size_t file_idx = (oldest_idx + mid) % MAX_MINUTES;
+            size_t file_idx = (oldest_idx + mid) % history_max_;
             uint32_t ts = 0;
             fseek(f, rec_offset(file_idx), SEEK_SET);
             fread(&ts, sizeof(uint32_t), 1, f);
@@ -1378,8 +1378,8 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
         auto mbatch_mem = std::unique_ptr<MinuteRecord[]>(new MinuteRecord[M_BATCH]);
         MinuteRecord* mbatch = mbatch_mem.get();
         const size_t count    = last_idx - first_idx;
-        const size_t seg1_pos = (oldest_idx + first_idx) % MAX_MINUTES;
-        const size_t seg1_len = std::min(count, MAX_MINUTES - seg1_pos);
+        const size_t seg1_pos = (oldest_idx + first_idx) % history_max_;
+        const size_t seg1_len = std::min(count, history_max_ - seg1_pos);
         const size_t seg2_len = count - seg1_len;
 
         auto read_m_segment = [&](size_t file_pos, size_t n, size_t logical_base) -> bool {

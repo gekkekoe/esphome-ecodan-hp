@@ -8,12 +8,14 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace esphome {
 namespace asgard_dashboard {
 
 static const char* const TAG_LFS = "asgard_lfs";
+
 
 // ── Low-level helpers ─────────────────────────────────────────────────────────
 
@@ -77,19 +79,21 @@ bool write_circular(const char* path, size_t offset, size_t max_records,
     return ok;
 }
 
-bool init_circular_file(const char* path, uint16_t record_size, uint32_t max_records,
-                        size_t& head_out, size_t& count_out) {
+bool init_circular_file(const char* path, uint16_t record_size, uint32_t target_max,
+                        size_t& max_out, size_t& head_out, size_t& count_out) {
     // Attempt to restore from an existing valid file
     CircularFileHeader hdr{};
     if (read_file(path, &hdr, sizeof(hdr)) &&
-        hdr.magic       == HISTORY_MAGIC   &&
-        hdr.version     == HISTORY_VERSION &&
-        hdr.record_size == record_size     &&
-        hdr.max_records == max_records) {
+        hdr.magic       == HISTORY_MAGIC &&
+        (hdr.version == HISTORY_VERSION || hdr.version == 1) &&
+        hdr.record_size == record_size   &&
+        hdr.max_records > 0 && hdr.max_records <= target_max) {
+        const uint32_t max_records = hdr.max_records;
         head_out  = hdr.head % max_records;
         count_out = std::min((size_t)hdr.count, (size_t)max_records);
-        ESP_LOGI(TAG_LFS, "LFS: %s restored (head=%zu, count=%zu)",
-                 path, head_out, count_out);
+        max_out   = max_records;
+        ESP_LOGI(TAG_LFS, "LFS: %s restored (max=%lu, head=%zu, count=%zu)",
+                 path, (unsigned long)max_records, head_out, count_out);
         return true;
     }
 
@@ -106,14 +110,14 @@ bool init_circular_file(const char* path, uint16_t record_size, uint32_t max_rec
     hdr.magic       = HISTORY_MAGIC;
     hdr.version     = HISTORY_VERSION;
     hdr.record_size = record_size;
-    hdr.max_records = max_records;
+    hdr.max_records = target_max;
     fwrite(&hdr, sizeof(hdr), 1, f);
 
     // Zero-fill all record slots in batches to reduce fwrite call count.
     // Yield to watchdog roughly every 1000 records.
     constexpr size_t FILL_BATCH = 64;
     std::vector<uint8_t> empty(record_size * FILL_BATCH, 0);
-    uint32_t remaining = max_records;
+    uint32_t remaining = target_max;
     uint32_t written   = 0;
     uint32_t next_yield = 1000; // Setup yield threshold
 
@@ -130,7 +134,8 @@ bool init_circular_file(const char* path, uint16_t record_size, uint32_t max_rec
     }
     fclose(f);
 
-    head_out = count_out = 0;
+    max_out   = target_max;
+    head_out  = count_out = 0;
     return false; // new file, not restored
 }
 
@@ -172,6 +177,128 @@ void repair_head(const char* path, size_t max_records,
     ESP_LOGI(TAG_LFS, "LFS: %s bookmark was %zu record(s) stale, head corrected", path, advance);
 }
 
+int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max) {
+    const std::string bak_path = std::string(path) + LFS_MINUTES_BAK_SUFFIX;
+
+    CircularFileHeader old_hdr{};
+    if (!read_file(path, &old_hdr, sizeof(old_hdr)) ||
+        old_hdr.magic != HISTORY_MAGIC || old_hdr.record_size != record_size)
+        return 0;
+    if (old_hdr.version == HISTORY_VERSION && old_hdr.max_records >= target_max)
+        return 1;
+    if (old_hdr.version != 1 || old_hdr.max_records == 0 || old_hdr.max_records >= target_max)
+        return -1;
+
+    CircularFileHeader bak_hdr{};
+    if (read_file(bak_path.c_str(), &bak_hdr, sizeof(bak_hdr))) {
+        CircularFileHeader cur{};
+        const bool sealed_or_live =
+            read_file(path, &cur, sizeof(cur)) && cur.magic == HISTORY_MAGIC &&
+            cur.version == HISTORY_VERSION && cur.max_records == target_max &&
+            (cur.count > 0 || bak_hdr.count == 0);
+        if (sealed_or_live) {
+            remove(bak_path.c_str());
+            ESP_LOGI(TAG_LFS, "LFS: finished an interrupted ring migration");
+            return 2;
+        }
+        remove(path);
+        if (rename(bak_path.c_str(), path) != 0) return -7;
+        old_hdr = bak_hdr;
+    }
+
+    size_t head  = old_hdr.head % old_hdr.max_records;
+    size_t count = std::min((size_t)old_hdr.count, (size_t)old_hdr.max_records);
+    repair_head(path, old_hdr.max_records, head, count);
+
+    size_t total_bytes = 0, used_bytes = 0;
+    if (esp_littlefs_info("history", &total_bytes, &used_bytes) != ESP_OK ||
+        total_bytes - used_bytes < LFS_DATA_OFFSET + (size_t)target_max * record_size) {
+        ESP_LOGW(TAG_LFS, "LFS: no room for %lu minute records — free %d of %lu, keeping the %lu-record ring",
+                 (unsigned long)target_max,
+                 (int)(total_bytes > used_bytes ? total_bytes - used_bytes : 0),
+                 (unsigned long)total_bytes, (unsigned long)old_hdr.max_records);
+        return -2;
+    }
+
+    if (rename(path, bak_path.c_str()) != 0) return -3;
+
+    int res = -6;
+    bool ok = false;
+    FILE* out = fopen(path, "wb");
+    if (out) {
+        CircularFileHeader nhdr{};
+        nhdr.magic       = HISTORY_MAGIC;
+        nhdr.version     = HISTORY_VERSION;
+        nhdr.record_size = record_size;
+        nhdr.max_records = target_max;
+        ok = fwrite(&nhdr, sizeof(nhdr), 1, out) == 1;
+        fclose(out);
+    }
+
+    if (ok) {
+        res = -4;
+        FILE* in = fopen(bak_path.c_str(), "rb");
+        out = fopen(path, "r+b");
+        if (!in || !out) {
+            ok = false;
+        } else {
+            const uint32_t old_max = old_hdr.max_records;
+            const size_t oldest = (head + old_max - count) % old_max;
+            const size_t run1   = std::min(count, (size_t)old_max - oldest);
+            const size_t CHUNK  = 128;
+            std::vector<uint8_t> buf(CHUNK * record_size);
+            size_t done = 0;
+            auto copy_run = [&](size_t src_pos, size_t n) -> bool {
+                while (n > 0) {
+                    const size_t chunk = std::min(n, CHUNK);
+                    if (fseek(in,  (long)(LFS_DATA_OFFSET + src_pos * record_size), SEEK_SET) != 0 ||
+                        fread(buf.data(), record_size, chunk, in) != chunk ||
+                        fseek(out, (long)(LFS_DATA_OFFSET + done * record_size), SEEK_SET) != 0 ||
+                        fwrite(buf.data(), record_size, chunk, out) != chunk) {
+                        return false;
+                    }
+                    done += chunk; src_pos += chunk; n -= chunk;
+                    vTaskDelay(pdMS_TO_TICKS(2));
+                }
+                return true;
+            };
+            ok = copy_run(oldest, run1) && copy_run(0, count - run1);
+            if (ok) {
+                std::vector<uint8_t> zero(record_size, 0);
+                ok = fseek(out, (long)(LFS_DATA_OFFSET + (target_max - 1) * record_size), SEEK_SET) == 0 &&
+                     fwrite(zero.data(), record_size, 1, out) == 1;
+            }
+            if (ok) fflush(out);
+            fclose(in);
+            fclose(out);
+        }
+    }
+    if (!ok) {
+        remove(path);
+        rename(bak_path.c_str(), path);
+        ESP_LOGE(TAG_LFS, "LFS: minute-ring migration failed — old ring restored");
+        return res;
+    }
+
+    CircularFileHeader hdr{};
+    bool sealed = read_file(path, &hdr, sizeof(hdr)) && hdr.magic == HISTORY_MAGIC;
+    if (sealed) {
+        hdr.head  = (uint32_t)count;
+        hdr.count = (uint32_t)count;
+        sealed    = update_header(path, &hdr, sizeof(hdr));
+    }
+    if (!sealed) {
+        remove(path);
+        rename(bak_path.c_str(), path);
+        ESP_LOGE(TAG_LFS, "LFS: minute-ring seal failed — old ring restored");
+        return -5;
+    }
+    remove(bak_path.c_str());
+    ESP_LOGI(TAG_LFS, "LFS: minute ring grew %lu → %lu records (%zu carried over)",
+             (unsigned long)old_hdr.max_records, (unsigned long)target_max, count);
+    return 3;
+}
+
 } // namespace lfs_helper
 
 // ── LittleFS mount + file initialisation ─────────────────────────────────────
@@ -198,22 +325,20 @@ void EcodanDashboard::setup_lfs() {
     }
     this->lfs_mounted_ = true;
 
+    if (remove("/lfs/history_hour.bin") == 0) {
+        ESP_LOGI(TAG_LFS, "LFS: reclaimed the retired hourly archive");
+    }
+
+    lfs_helper::migrate_v1_to_v2(LFS_MINUTES_PATH, sizeof(MinuteRecord), MAX_MINUTES);
+
     lfs_helper::init_circular_file(LFS_MINUTES_PATH, sizeof(MinuteRecord),
-                                   MAX_MINUTES, history_head_, history_count_);
+                                   MAX_MINUTES, history_max_, history_head_, history_count_);
 
     // The head/count bookmark is written at most once an hour (see the flush
     // task), so records flushed after it are newer than it knows. Find the real
     // head before anything reads or writes: resuming at the bookmark would
     // overwrite the newest records of the last hour instead of the oldest.
-    lfs_helper::repair_head(LFS_MINUTES_PATH, MAX_MINUTES, history_head_, history_count_);
-
-    // The hourly ring retired with the Asgard box: the migration left no writer
-    // for it and the UI never asks for type=hour. The stale file pre-allocates
-    // 1,68 MB of flash (init zero-fills the whole ring), so reclaim it once here
-    // and never (re)create it.
-    if (remove("/lfs/history_hour.bin") == 0) {
-        ESP_LOGI(TAG_LFS, "LFS: reclaimed the retired hourly archive");
-    }
+    lfs_helper::repair_head(LFS_MINUTES_PATH, history_max_, history_head_, history_count_);
 
 }
 
@@ -248,7 +373,7 @@ void EcodanDashboard::lfs_task_(void* arg) {
         FILE* f = fopen(LFS_MINUTES_PATH, "r+b");
         if (!f) continue;
 
-        const size_t space_to_end  = MAX_MINUTES - pos;
+        const size_t space_to_end  = self->history_max_ - pos;
 
         if (count > 0) {
             fseek(f, LFS_DATA_OFFSET + pos * sizeof(MinuteRecord), SEEK_SET);
