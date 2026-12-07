@@ -59,9 +59,13 @@ While Asgard is highly capable, it is important to set the right expectations re
 
   | FTC board | Status |
   |-----------|--------|
-  | **FTC4 (firmware ≥ 12.01)** | Supported — not all commands are available. Setting DHW setpoint does not work, and FTC5 limitations also apply |
+  | **FTC4 (firmware ≥ 12.01)** | Supported — not all commands are available (see the FTC4 notes below), and FTC5 limitations also apply |
   | **FTC5** | Supported — **no real-time energy consumption** reporting. Asgard falls back to the daily reported consumption, so the per-hour energy bars in the dashboard will not display a value. If you need hourly energy data, install an energy meter and link it in Home Assistant. |
   | **FTC6 / FTC7** | Full support |
+
+> **FTC4 known limitations** (confirmed on CN105 captures, EHST20C-YM9EB):
+> - **The DHW setpoint is panel-only.** Writes over CN105 are acknowledged but ignored. Workaround: use **DHW Force** and stop it from Home Assistant at the target temperature.
+> - **Software "prohibit heating" has no effect in compensation-curve mode.** The server-control prohibit flags do not stop heating while the unit runs on its weather compensation curve — the heat pump keeps heating with prohibit active. Use a control mode Asgard can command directly (**flow temperature mode**, whose flow setpoint is writable on the FTC4) or a hardware contact on **IN1/IN6** to stop heating.
 
 > **Note:** When a Melcloud or Procon is connected to the proxy port, some data (service code: fan speed, compressor starts, liquid pipe temps, discharge temp and discharge superheat) are not retrieved
 
