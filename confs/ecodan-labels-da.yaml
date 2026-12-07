@@ -174,3 +174,12 @@ substitutions:
   solver_kwh_meter_option_internal: Internal Energy Meter
   solver_kwh_meter_feedback_source: Energy Meter Source
 
+
+  # oil return boost
+  oil_return_enabled: "Olieretur: Boost Til"
+  oil_return_low_freq: "Olieretur: Tærskel Lav Hastighed"
+  oil_return_low_hours: "Olieretur: Timer Lav Hastighed"
+  oil_return_duration_min: "Olieretur: Boost-varighed"
+  oil_return_flow_delta_k: "Olieretur: Flowforhøjelse"
+  oil_return_low_speed_hours: "Olieretur: Total Lav Hastighed"
+  status_oil_return_active: "Olieretur: Boost Aktiv"

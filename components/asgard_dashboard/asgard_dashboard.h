@@ -75,6 +75,12 @@ struct DashboardSnapshot {
   bool sw_ow_enable{false};
   bool status_short_cycle_lockout{false};
 
+  // Oil return boost
+  bool sw_oil_return_enabled{false};
+  bool oil_return_active{false};
+  bool monobloc{false};
+  float oil_return_low_speed_hours{NAN};
+
   // Virtual thermostat wiring test (/vt-test): raw bus facts plus driven relay
   int dip1{-1};
   int dip2{-1};
@@ -202,6 +208,11 @@ struct DashboardSnapshot {
 
   NumData num_legionella_dhw_setpoint;
 
+  NumData num_oil_return_low_freq;
+  NumData num_oil_return_low_hours;
+  NumData num_oil_return_duration_min;
+  NumData num_oil_return_flow_delta_k;
+
 
   // Odin MQTT config (System tab)
   char txt_mqtt_broker_ip[32]{0};
@@ -303,6 +314,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void set_sw_defrost_mit(switch_::Switch *s)                 { sw_defrost_mit_ = s; }
   void set_sw_smart_boost(switch_::Switch *s)                 { sw_smart_boost_ = s; }
   void set_sw_force_dhw(switch_::Switch *s)                   { sw_force_dhw_ = s; }
+  void set_sw_oil_return_enabled(switch_::Switch *s)          { sw_oil_return_enabled_ = s; }
   void set_sw_ow_enable(switch_::Switch *s)                   { sw_ow_enable_ = s; }
   void set_pred_sc_switch(switch_::Switch *s)                 { pred_sc_switch_ = s; }
   void set_sw_power_mode(switch_::Switch *s)                  { sw_power_mode_ = s; }
@@ -338,6 +350,12 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void set_num_hysteresis_z1(number::Number *n)               { num_hysteresis_z1_ = n; }
   void set_num_hysteresis_z2(number::Number *n)               { num_hysteresis_z2_ = n; }
   void set_num_legionella_dhw_setpoint(number::Number *n)      { num_legionella_dhw_setpoint_ = n; }
+  void set_num_oil_return_low_freq(number::Number *n)         { num_oil_return_low_freq_ = n; }
+  void set_num_oil_return_low_hours(number::Number *n)        { num_oil_return_low_hours_ = n; }
+  void set_num_oil_return_duration_min(number::Number *n)     { num_oil_return_duration_min_ = n; }
+  void set_num_oil_return_flow_delta_k(number::Number *n)     { num_oil_return_flow_delta_k_ = n; }
+  void set_bin_oil_return_active(binary_sensor::BinarySensor *b) { bin_oil_return_active_ = b; }
+  void set_sensor_oil_return_low_speed_hours(sensor::Sensor *s)  { sensor_oil_return_low_speed_hours_ = s; }
   void set_minimum_compressor_on_time(number::Number *n)      { minimum_compressor_on_time_ = n; }
 
   // Cooling settings (numbers)
@@ -469,6 +487,8 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   switch_::Switch *sw_defrost_mit_{nullptr};
   switch_::Switch *sw_smart_boost_{nullptr};
   switch_::Switch *sw_force_dhw_{nullptr};
+  switch_::Switch *sw_oil_return_enabled_{nullptr};
+  binary_sensor::BinarySensor *bin_oil_return_active_{nullptr};
   switch_::Switch *sw_ow_enable_{nullptr};
   switch_::Switch *pred_sc_switch_{nullptr};
   switch_::Switch *sw_power_mode_{nullptr};
@@ -542,6 +562,12 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   number::Number *solver_kwh_meter_feedback_{nullptr};
 
   number::Number *num_legionella_dhw_setpoint_{nullptr};
+
+  number::Number *num_oil_return_low_freq_{nullptr};
+  number::Number *num_oil_return_low_hours_{nullptr};
+  number::Number *num_oil_return_duration_min_{nullptr};
+  number::Number *num_oil_return_flow_delta_k_{nullptr};
+  sensor::Sensor *sensor_oil_return_low_speed_hours_{nullptr};
 
   sensor::Sensor *ow_sensor_[OW_PROBE_COUNT]{nullptr};
   number::Number *ow_offset_[OW_PROBE_COUNT]{nullptr};

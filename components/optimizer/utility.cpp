@@ -355,6 +355,14 @@ namespace esphome
                 // only skip clamp during post dhw window
                 if (!this->is_post_dhw_window(status))
                     calculated = this->clamp_flow_temp(calculated, limits.min, limits.max);
+
+                // Oil return boost: the floor outranks the AA demand and the step limit
+                const float oil_floor = this->oil_boost_floor_(zone);
+                if (!isnan(oil_floor) && calculated < oil_floor) {
+                    calculated = std::min(oil_floor, limits.max);
+                    ESP_LOGD(OPTIMIZER_TAG, "Z%d oil return boost: flow target floored at %.1f°C",
+                             (int)zone, calculated);
+                }
             }
 
             return calculated;

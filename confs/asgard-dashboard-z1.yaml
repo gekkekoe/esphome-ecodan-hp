@@ -41,6 +41,15 @@ asgard_dashboard:
   num_legionella_dhw_setpoint_id:    legionella_dhw_setpoint
   legionella_saved_dhw_setpoint_id:  legionella_saved_dhw_setpoint
 
+  # Oil return boost
+  sw_oil_return_enabled_id:          oil_return_enabled
+  num_oil_return_low_freq_id:        oil_return_low_freq
+  num_oil_return_low_hours_id:       oil_return_low_hours
+  num_oil_return_duration_min_id:    oil_return_duration_min
+  num_oil_return_flow_delta_k_id:    oil_return_flow_delta_k
+  bin_oil_return_active_id:          status_oil_return_active
+  sensor_oil_return_low_speed_hours_id: oil_return_low_speed_hours
+
   # Heating Performance
   heating_consumed_id:               heating_consumed
   heating_produced_id:               heating_delivered

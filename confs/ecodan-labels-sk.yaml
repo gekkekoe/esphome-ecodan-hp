@@ -185,3 +185,12 @@ substitutions:
   solver_kwh_meter_option_internal: Interný elektromer
   solver_kwh_meter_feedback_source: Zdroj elektromera
 
+
+  # oil return boost
+  oil_return_enabled: "Návrat oleja: Boost Zapnutý"
+  oil_return_low_freq: "Návrat oleja: Prah Nízky Otáčok"
+  oil_return_low_hours: "Návrat oleja: Hodiny Nízke Otáčky"
+  oil_return_duration_min: "Návrat oleja: Trvanie Boostu"
+  oil_return_flow_delta_k: "Návrat oleja: Zvýšenie Prietoku"
+  oil_return_low_speed_hours: "Návrat oleja: Spolu Nízke Otáčky"
+  status_oil_return_active: "Návrat oleja: Boost Aktívny"

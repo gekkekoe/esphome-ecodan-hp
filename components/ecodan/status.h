@@ -222,6 +222,11 @@ namespace ecodan
             return IS_BIT_SET(DipSwitch2, 3);
         }
 
+        bool is_monobloc() const {
+            // SW1-7: ON = monobloc, OFF = split
+            return IS_BIT_SET(DipSwitch1, 6);
+        }
+
         bool has_mixing_tank() const {
             // SW2-6
             return IS_BIT_SET(DipSwitch2, 5);

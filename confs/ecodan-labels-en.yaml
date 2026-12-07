@@ -183,3 +183,12 @@ substitutions:
   solver_kwh_meter_feedback: kWh meter feedback
   solver_kwh_meter_option_internal: Internal Energy Meter
   solver_kwh_meter_feedback_source: Energy Meter Source
+
+  # oil return boost
+  oil_return_enabled: "Oil Return: Boost Enabled"
+  oil_return_low_freq: "Oil Return: Low Speed Threshold"
+  oil_return_low_hours: "Oil Return: Low Speed Hours"
+  oil_return_duration_min: "Oil Return: Boost Duration"
+  oil_return_flow_delta_k: "Oil Return: Flow Target Bump"
+  oil_return_low_speed_hours: "Oil Return: Low Speed Total"
+  status_oil_return_active: "Oil Return: Boost Active"

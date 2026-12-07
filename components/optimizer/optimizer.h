@@ -84,6 +84,22 @@ namespace esphome
       float last_error_                = 0.0f;
       float current_stagnation_boost_  = 1.0f;
 
+      float oil_low_speed_hours_         = 0.0f;
+      uint32_t oil_last_sample_ms_       = 0;
+      uint32_t oil_last_low_speed_ms_    = 0;  // last sample seen running below threshold
+      uint32_t oil_boost_until_ms_       = 0;
+      uint32_t oil_last_boost_start_ms_  = 0;
+      float oil_boost_floor_z1_          = NAN;
+      float oil_boost_floor_z2_          = NAN;
+
+      bool oil_boost_active_() const {
+        return oil_boost_until_ms_ != 0 && (int32_t) (oil_boost_until_ms_ - millis()) > 0;
+      }
+      float oil_boost_floor_(OptimizerZone zone) const {
+        if (!oil_boost_active_()) return NAN;
+        return (zone == OptimizerZone::ZONE_2) ? oil_boost_floor_z2_ : oil_boost_floor_z1_;
+      }
+
 
       bool adaptive_loop_running_ {false};
 
@@ -147,6 +163,7 @@ namespace esphome
       // Main loops
       void run_auto_adaptive_loop();
       void predictive_short_cycle_check();
+      void oil_return_check();
 
       // Compressor / defrost events
       void on_compressor_stop();

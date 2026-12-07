@@ -116,6 +116,14 @@ namespace esphome
         esphome::climate::Climate *dhw_climate{nullptr};
         esphome::globals::RestoringGlobalsComponent<float> *legionella_saved_dhw_setpoint{nullptr};
 
+        esphome::switch_::Switch *oil_return_enabled{nullptr};
+        esphome::number::Number *oil_return_low_freq{nullptr};
+        esphome::number::Number *oil_return_low_hours{nullptr};
+        esphome::number::Number *oil_return_duration_min{nullptr};
+        esphome::number::Number *oil_return_flow_delta_k{nullptr};
+        esphome::binary_sensor::BinarySensor *oil_return_active{nullptr};
+        esphome::sensor::Sensor *oil_return_low_speed_hours{nullptr};
+
         uint32_t &lockout_expiration_timestamp;
     };
 

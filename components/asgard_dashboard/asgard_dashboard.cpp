@@ -395,6 +395,7 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
   if (key == "service_codes_enabled")           { doSwitch(sw_service_codes_enabled_); return; }
   if (key == "holiday_mode")                    { doSwitch(sw_holiday_mode_);        return; }
   if (key == "legionella_enabled")                { doSwitch(sw_legionella_dhw_automation_); return; }
+  if (key == "oil_return_enabled")                { doSwitch(sw_oil_return_enabled_); return; }
   if (key == "predictive_short_cycle_control_enabled") { doSwitch(pred_sc_switch_);   return; }
 
   // Virtual thermostat wiring test (/vt-test): drive the zone contact by hand.
@@ -486,6 +487,10 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
   if (key == "thermostat_hysteresis_z1")    { doNumber(num_hysteresis_z1_);    return; }
   if (key == "thermostat_hysteresis_z2")    { doNumber(num_hysteresis_z2_);    return; }
   if (key == "legionella_dhw_setpoint") { doNumber(num_legionella_dhw_setpoint_); return; }
+  if (key == "oil_return_low_freq")     { doNumber(num_oil_return_low_freq_);     return; }
+  if (key == "oil_return_low_hours")    { doNumber(num_oil_return_low_hours_);    return; }
+  if (key == "oil_return_duration_min") { doNumber(num_oil_return_duration_min_); return; }
+  if (key == "oil_return_flow_delta_k") { doNumber(num_oil_return_flow_delta_k_); return; }
   if (key == "ow_offset_0") { doNumber(ow_offset_[0]); return; }
   if (key == "ow_offset_1") { doNumber(ow_offset_[1]); return; }
   if (key == "ow_offset_2") { doNumber(ow_offset_[2]); return; }
@@ -628,6 +633,8 @@ void EcodanDashboard::update_snapshot_() {
     current_snapshot_.master_z2 = st.MasterZone2;
     current_snapshot_.prohibit_heat_z1 = st.ProhibitHeatingZ1;
     current_snapshot_.prohibit_heat_z2 = st.ProhibitHeatingZ2;
+    // Oil return boost: monobloc (dip SW1-7 ON) manages oil internally — not applicable.
+    current_snapshot_.monobloc = st.is_monobloc();
   }
   current_snapshot_.vt_relay_z1 = get_sw(sw_relay_z1_);
   current_snapshot_.vt_relay_z2 = get_sw(sw_relay_z2_);
@@ -666,6 +673,10 @@ void EcodanDashboard::update_snapshot_() {
   current_snapshot_.sw_service_codes_enabled = get_sw(sw_service_codes_enabled_);
   current_snapshot_.sw_holiday_mode = get_sw(sw_holiday_mode_);
   current_snapshot_.sw_legionella_enable = get_sw(sw_legionella_dhw_automation_);
+  current_snapshot_.sw_oil_return_enabled = get_sw(sw_oil_return_enabled_);
+  current_snapshot_.oil_return_active = (bin_oil_return_active_ && bin_oil_return_active_->has_state())
+                                          ? bin_oil_return_active_->state : false;
+  current_snapshot_.oil_return_low_speed_hours = get_f(sensor_oil_return_low_speed_hours_);
 
   current_snapshot_.heating_consumed = get_f(heating_consumed_);
   current_snapshot_.heating_produced = get_f(heating_produced_);
@@ -698,6 +709,10 @@ void EcodanDashboard::update_snapshot_() {
   get_n(solver_kwh_meter_feedback_, current_snapshot_.num_solver_kwh_meter_feedback);
 
   get_n(num_legionella_dhw_setpoint_, current_snapshot_.num_legionella_dhw_setpoint);
+  get_n(num_oil_return_low_freq_, current_snapshot_.num_oil_return_low_freq);
+  get_n(num_oil_return_low_hours_, current_snapshot_.num_oil_return_low_hours);
+  get_n(num_oil_return_duration_min_, current_snapshot_.num_oil_return_duration_min);
+  get_n(num_oil_return_flow_delta_k_, current_snapshot_.num_oil_return_flow_delta_k);
 
   // -1.0 is the "no stored setpoint" sentinel — surface it as null
   if (legionella_saved_dhw_setpoint_ != nullptr && legionella_saved_dhw_setpoint_->value() >= 0.0f) {
@@ -1013,6 +1028,19 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_n("legionella_dhw_setpoint",  snap.num_legionella_dhw_setpoint.val);
   p_lim("legionella_dhw_setpoint_lim", snap.num_legionella_dhw_setpoint);
   p_f("legionella_saved_dhw_setpoint", snap.legionella_saved_dhw_setpoint);
+
+  p_b("oil_return_enabled", snap.sw_oil_return_enabled);
+  p_b("oil_return_active",  snap.oil_return_active);
+  p_b("monobloc",           snap.monobloc);
+  p_n("oil_return_low_freq",     snap.num_oil_return_low_freq.val);
+  p_lim("oil_return_low_freq_lim",     snap.num_oil_return_low_freq);
+  p_n("oil_return_low_hours",    snap.num_oil_return_low_hours.val);
+  p_lim("oil_return_low_hours_lim",    snap.num_oil_return_low_hours);
+  p_n("oil_return_duration_min", snap.num_oil_return_duration_min.val);
+  p_lim("oil_return_duration_min_lim", snap.num_oil_return_duration_min);
+  p_n("oil_return_flow_delta_k", snap.num_oil_return_flow_delta_k.val);
+  p_lim("oil_return_flow_delta_k_lim", snap.num_oil_return_flow_delta_k);
+  p_f("oil_return_low_speed_hours", snap.oil_return_low_speed_hours);
 
   if (!flush()) { httpd_resp_send_chunk(req, nullptr, 0); return; }
 

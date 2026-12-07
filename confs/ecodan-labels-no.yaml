@@ -174,3 +174,12 @@ substitutions:
   solver_kwh_meter_option_internal: "Intern energimåler"
   solver_kwh_meter_feedback_source: "Energimåler kilde"
 
+
+  # oil return boost
+  oil_return_enabled: "Oljeretur: Boost På"
+  oil_return_low_freq: "Oljeretur: Terskel Lavt Turtall"
+  oil_return_low_hours: "Oljeretur: Timer Lavt Turtall"
+  oil_return_duration_min: "Oljeretur: Boost-varighet"
+  oil_return_flow_delta_k: "Oljeretur: Økt Mengde"
+  oil_return_low_speed_hours: "Oljeretur: Total Lavt Turtall"
+  status_oil_return_active: "Oljeretur: Boost Aktiv"

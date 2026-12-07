@@ -175,3 +175,12 @@ substitutions:
   solver_kwh_meter_option_internal: "Medidor interno"
   solver_kwh_meter_feedback_source: "Fuente del medidor"
 
+
+  # oil return boost
+  oil_return_enabled: "Retorno de aceite: Boost Activado"
+  oil_return_low_freq: "Retorno de aceite: Umbral Baja Velocidad"
+  oil_return_low_hours: "Retorno de aceite: Horas Baja Velocidad"
+  oil_return_duration_min: "Retorno de aceite: Duración del Boost"
+  oil_return_flow_delta_k: "Retorno de aceite: Aumento de Caudal"
+  oil_return_low_speed_hours: "Retorno de aceite: Total Baja Velocidad"
+  status_oil_return_active: "Retorno de aceite: Boost Activo"

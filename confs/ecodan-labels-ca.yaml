@@ -183,3 +183,12 @@ substitutions:
   solver_kwh_meter_feedback: Lectura del comptador de kWh
   solver_kwh_meter_option_internal: "Comptador d'energia intern"
   solver_kwh_meter_feedback_source: "Font del comptador d'energia"
+
+  # oil return boost
+  oil_return_enabled: "Retorn d’oli: Boost Activat"
+  oil_return_low_freq: "Retorn d’oli: Llindar Baixa Velocitat"
+  oil_return_low_hours: "Retorn d’oli: Hores Baixa Velocitat"
+  oil_return_duration_min: "Retorn d’oli: Durada del Boost"
+  oil_return_flow_delta_k: "Retorn d’oli: Augment del Cabal"
+  oil_return_low_speed_hours: "Retorn d’oli: Total Baixa Velocitat"
+  status_oil_return_active: "Retorn d’oli: Boost Actiu"

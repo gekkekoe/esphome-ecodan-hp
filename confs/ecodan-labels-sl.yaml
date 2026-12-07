@@ -183,3 +183,12 @@ substitutions:
   solver_kwh_meter_feedback: Povratna informacija števca kWh
   solver_kwh_meter_option_internal: Notranji števec energije
   solver_kwh_meter_feedback_source: Vir števca energije
+
+  # oil return boost
+  oil_return_enabled: "Povrat olja: Boost Vklopljen"
+  oil_return_low_freq: "Povrat olja: Prag Nizkih Vrtljajev"
+  oil_return_low_hours: "Povrat olja: Ure Nizkih Vrtljajev"
+  oil_return_duration_min: "Povrat olja: Trajanje Boosta"
+  oil_return_flow_delta_k: "Povrat olja: Povišanje Pretoka"
+  oil_return_low_speed_hours: "Povrat olja: Skupaj Nizki Vrtljaji"
+  status_oil_return_active: "Povrat olja: Boost Aktiven"

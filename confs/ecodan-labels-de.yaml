@@ -174,3 +174,12 @@ substitutions:
   solver_kwh_meter_option_internal: Internal Energy Meter
   solver_kwh_meter_feedback_source: Energy Meter Source
 
+
+  # oil return boost
+  oil_return_enabled: "Ölrückführung: Boost aktiv"
+  oil_return_low_freq: "Ölrückführung: Schwelle niedrige Drehzahl"
+  oil_return_low_hours: "Ölrückführung: Stunden niedrige Drehzahl"
+  oil_return_duration_min: "Ölrückführung: Boost-Dauer"
+  oil_return_flow_delta_k: "Ölrückführung: Durchfluss-Anhebung"
+  oil_return_low_speed_hours: "Ölrückführung: Std. niedrige Drehzahl ges."
+  status_oil_return_active: "Ölrückführung: Boost aktiv"

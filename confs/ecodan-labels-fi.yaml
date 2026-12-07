@@ -175,3 +175,12 @@ substitutions:
   solver_kwh_meter_option_internal: "Sisäinen energiamittari"
   solver_kwh_meter_feedback_source: "Energiamittarin lähde"
 
+
+  # oil return boost
+  oil_return_enabled: "Öljynpaluu: Boost Päällä"
+  oil_return_low_freq: "Öljynpaluu: Matalan kierroksen kynnys"
+  oil_return_low_hours: "Öljynpaluu: Matalan kierroksen tunnit"
+  oil_return_duration_min: "Öljynpaluu: Tehostuksen kesto"
+  oil_return_flow_delta_k: "Öljynpaluu: Virtauksen nosto"
+  oil_return_low_speed_hours: "Öljynpaluu: Matalan kierroksen yhteensä"
+  status_oil_return_active: "Öljynpaluu: Boost Aktiivinen"

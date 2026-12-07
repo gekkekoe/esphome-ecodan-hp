@@ -175,3 +175,12 @@ substitutions:
   solver_kwh_meter_option_internal: "Interne energiemeter"
   solver_kwh_meter_feedback_source: "Bron energiemeter"
 
+
+  # oil return boost
+  oil_return_enabled: "Oliecirculatie: Boost aan"
+  oil_return_low_freq: "Oliecirculatie: Drempel laag toerental"
+  oil_return_low_hours: "Oliecirculatie: Uren laag toerental"
+  oil_return_duration_min: "Oliecirculatie: Boostduur"
+  oil_return_flow_delta_k: "Oliecirculatie: Debietverhoging"
+  oil_return_low_speed_hours: "Oliecirculatie: Totale uren laag"
+  status_oil_return_active: "Oliecirculatie: Boost actief"

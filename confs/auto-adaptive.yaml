@@ -43,6 +43,15 @@ esphome:
             state.dhw_climate = id(heatpump_climate_dhw);
             state.legionella_saved_dhw_setpoint = legionella_saved_dhw_setpoint;
 
+            // Oil return boost (split units only; monobloc gated via dip SW1-7)
+            state.oil_return_enabled = id(oil_return_enabled);
+            state.oil_return_low_freq = id(oil_return_low_freq);
+            state.oil_return_low_hours = id(oil_return_low_hours);
+            state.oil_return_duration_min = id(oil_return_duration_min);
+            state.oil_return_flow_delta_k = id(oil_return_flow_delta_k);
+            state.oil_return_active = id(status_oil_return_active);
+            state.oil_return_low_speed_hours = id(oil_return_low_speed_hours);
+
             state.operation_mode = id(operation_mode);
             state.hp_feed_temp = id(hp_feed_temp);
             state.z1_feed_temp = id(z1_feed_temp);
@@ -234,6 +243,51 @@ number:
     icon: "mdi:thermometer-water"
     entity_category: "config"
 
+  # ── Oil return boost: flow_floor method only, split units (SW1-7 OFF) ──
+  - platform: template
+    id: oil_return_low_freq
+    name: ${oil_return_low_freq}
+    unit_of_measurement: "Hz"
+    optimistic: true
+    restore_value: true
+    initial_value: 32
+    min_value: 10
+    max_value: 60
+    step: 1
+    icon: "mdi:speedometer-slow"
+  - platform: template
+    id: oil_return_low_hours
+    name: ${oil_return_low_hours}
+    unit_of_measurement: "h"
+    optimistic: true
+    restore_value: true
+    initial_value: 6
+    min_value: 1
+    max_value: 48
+    step: 1
+    icon: "mdi:clock-fast"
+  - platform: template
+    id: oil_return_duration_min
+    name: ${oil_return_duration_min}
+    unit_of_measurement: "min"
+    optimistic: true
+    restore_value: true
+    initial_value: 8
+    min_value: 2
+    max_value: 20
+    step: 1
+    icon: "mdi:timer-outline"
+  - platform: template
+    id: oil_return_flow_delta_k
+    name: ${oil_return_flow_delta_k}
+    unit_of_measurement: "°C"
+    optimistic: true
+    restore_value: true
+    initial_value: 4
+    min_value: 1
+    max_value: 15
+    step: 0.5
+    icon: "mdi:plus-thick"
 select:
   - platform: template
     id: temperature_feedback_source_z1
@@ -338,14 +392,34 @@ switch:
     restore_mode: RESTORE_DEFAULT_OFF
     icon: "mdi:shield-water"
 
+  - platform: template
+    id: oil_return_enabled
+    name: ${oil_return_enabled}
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    icon: "mdi:oil"
+
 binary_sensor:
   - platform: template
     id: status_predictive_boost_active
     name: ${status_predictive_boost_active}
+  - platform: template
+    id: status_oil_return_active
+    name: ${status_oil_return_active}
+    icon: "mdi:oil-temperature"
   - platform: ecodan
     status_short_cycle_lockout:
       id: status_short_cycle_lockout
       name: ${status_short_cycle_lockout}
+
+sensor:
+  - platform: template
+    id: oil_return_low_speed_hours
+    name: ${oil_return_low_speed_hours}
+    unit_of_measurement: "h"
+    accuracy_decimals: 1
+    icon: "mdi:clock-outline"
+    entity_category: diagnostic
 
 button:
   - platform: template
@@ -381,6 +455,7 @@ interval:
     then:
       - lambda: id(optimizer_ptr)->check_lockout_expiration();
       - lambda: id(optimizer_ptr)->predictive_short_cycle_check();
+      - lambda: id(optimizer_ptr)->oil_return_check();
   - interval: ${update_interval_minutes}
     then:
       - lambda: id(optimizer_ptr)->run_auto_adaptive_loop();
