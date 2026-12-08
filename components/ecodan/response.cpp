@@ -516,7 +516,7 @@ namespace ecodan
             publish_state("status_zone2_enabled", status.has_2zones());
             break;
         default:
-            ESP_LOGI(TAG, "Unknown response type received on serial port: %u", static_cast<uint8_t>(res.payload_type<GetType>()));
+            ESP_LOGI(TAG, "Unhandled msg received: %u", static_cast<uint8_t>(res.payload_type<GetType>()));
             //ESP_LOGE(TAG, res.debug_dump_packet().c_str());
             break;
         }
@@ -524,9 +524,16 @@ namespace ecodan
 
     void EcodanHeatpump::handle_connect_response(Message& res)
     {
-        ESP_LOGI(TAG, "connection reply received from heat pump");
-
-        connected = true;
+        if (last_session_cmd_connect_.load())
+        {
+            ESP_LOGI(TAG, "connection reply received from heat pump");
+            connected = true;
+        }
+        else
+        {
+            ESP_LOGI(TAG, "disconnect acknowledged by heat pump");
+            connected = false;
+        }
     }
 
     void EcodanHeatpump::handle_response(Message& res) {

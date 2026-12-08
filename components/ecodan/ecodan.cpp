@@ -107,9 +107,9 @@ namespace ecodan
                 ESP_LOGI(TAG, "Proxy UART not configured for 2400/9600 8E1. This may not work...");
             }
         }
-        else if (!is_connected()){
+
+        if (!is_connected())
             begin_connect();
-        }
 
         return true;
     }
@@ -157,30 +157,31 @@ namespace ecodan
     {        
         if (!is_connected() && uart_)
         {
-            if (proxy_available()) {
-                // re-use previous connect
-                dispatch_next_cmd();
-            }
-            else {
-                static auto last_attempt = std::chrono::steady_clock::now();
-                auto now = std::chrono::steady_clock::now();
-                if (now - last_attempt > std::chrono::seconds(5))
+            // We always (re)establish our own connection to the heatpump,
+            // whether or not a proxy slave is present
+            static auto last_attempt = std::chrono::steady_clock::now();
+            auto now = std::chrono::steady_clock::now();
+            if (now - last_attempt > std::chrono::seconds(5))
+            {
+                last_attempt = now;
+                if (!begin_connect())
                 {
-                    last_attempt = now;
-                    if (!begin_connect())
-                    {
-                        ESP_LOGI(TAG, "Failed to start heatpump connection proceedure...");
-                    }
-                }    
+                    ESP_LOGI(TAG, "Failed to start heatpump connection proceedure...");
+                }
+            }
+            if (proxy_available())
+            {
+                // While the slave owns status polling our queue and the
+                // service code scheduler must keep running; both self-gate
+                // on the shadow connection (serial cache activity).
+                dispatch_next_cmd();
+                dispatch_next_status_cmd();
             }
         }
         else if (is_connected())
         {
             dispatch_next_cmd();
-            if (!dispatch_next_status_cmd())
-            {
-                ESP_LOGI(TAG, "Failed to begin heatpump status update!");
-            }
+            dispatch_next_status_cmd();
         }
     }
 

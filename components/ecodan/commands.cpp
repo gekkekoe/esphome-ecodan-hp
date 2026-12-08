@@ -258,8 +258,12 @@ namespace ecodan
 
     bool EcodanHeatpump::dispatch_next_status_cmd()
     {
-        if (proxy_available() || !handle_active_request_codes())
-            return true;
+        if (!handle_active_request_codes())
+            return false;
+
+        // The proxy owns normal status polling; the service code rotation
+        // below still runs and feeds activeRequestCode, which is dispatched
+        // through handle_active_request_codes() above (MITM cache window).
         
         auto static cmdIndex = 0;
         auto static serviceCodeCmdIndex = 0;
@@ -268,7 +272,7 @@ namespace ecodan
         loopIndex = (loopIndex + 1) % MAX_STATUS_CMD_SIZE;
 
         // only execute when we have sensors and a ftc version is known, since ftc7 gets a lot for free
-        if (hasRequestCodeSensors && requestCodesEnabled && this->is_connected() && initialCmdCompleted() && loopIndex == 0) {
+        if (hasRequestCodeSensors && requestCodesEnabled && this->shadow_connected() && loopIndex == 0) {
             int counter = 0;
             while (counter <= MAX_SERVICE_CODE_CMD_SIZE && activeRequestCode == Status::REQUEST_CODE::NONE) {
                 counter++;
@@ -292,6 +296,8 @@ namespace ecodan
             //ESP_LOGE(TAG, "Active svc: %d", static_cast<int16_t>(activeRequestCode));
             return true;
         }
+        if (proxy_available())
+            return true;
 
         cmdIndex = (cmdIndex + 1) % (!initialCmdCompleted() ? MAX_INITIAL_CMD_SIZE : MAX_STATUS_CMD_SIZE);
         auto& cmd = !initialCmdCompleted() ? initialCmdQueue[cmdIndex] : statusCmdQueue[cmdIndex];
@@ -311,7 +317,7 @@ namespace ecodan
         const unsigned long REQUEST_RETRY_INTERVAL = 1*1000; 
         static unsigned long last_svc_request_time = 0;
 
-        if (this->is_connected() && this->requestCodesEnabled && activeRequestCode != Status::REQUEST_CODE::NONE) {
+        if (this->shadow_connected() && this->requestCodesEnabled && activeRequestCode != Status::REQUEST_CODE::NONE) {
             unsigned long current_time = millis();
             if (current_time - last_svc_request_time >= REQUEST_RETRY_INTERVAL) {
                 
@@ -377,12 +383,10 @@ namespace ecodan
 
     bool EcodanHeatpump::begin_connect()
     {
-        if (proxy_available())
-            return true;
-
         Message cmd{MsgType::CONNECT_CMD};
         uint8_t payload[2] = {0xCA, 0x01};
         cmd.write_payload(payload, sizeof(payload));
+        last_session_cmd_connect_.store(true);
 
         ESP_LOGI(TAG, "Attempt to tx CONNECT_CMD!");
         if (!serial_tx(cmd))
@@ -404,6 +408,7 @@ namespace ecodan
         cmd.write_payload(payload, sizeof(payload));
 
         ESP_LOGI(TAG, "Attempt to tx DISCONNECT_CMD!");
+        last_session_cmd_connect_.store(false);
         if (!serial_tx(cmd))
         {
             ESP_LOGI(TAG, "Failed to tx DISCONNECT_CMD!");

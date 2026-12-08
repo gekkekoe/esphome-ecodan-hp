@@ -28,6 +28,7 @@
 
 #include "proto.h"
 #include "status.h"
+#include "cache.h"
 
 namespace esphome {
 namespace ecodan 
@@ -149,6 +150,15 @@ namespace ecodan
         std::queue<QueuedCommand> cmdQueue;
 
         std::atomic<std::chrono::steady_clock::time_point> last_proxy_activity_;
+
+        static constexpr uint32_t PENDING_TIMEOUT_MS = 1000;
+        std::atomic<uint8_t> pending_res_type_{0};
+        std::atomic<uint8_t> pending_payload_type_{0};
+        std::atomic<uint32_t> pending_sent_ms_{0};
+        ResponseCache response_cache_;
+        // Our WP session is always (re)established by handle_loop; the slave
+        // connecting to us needs no separate trigger.
+        std::atomic<bool> last_session_cmd_connect_{false};
         TaskHandle_t serial_io_task_handle_ = nullptr;
         QueueHandle_t rx_message_queue_ = nullptr;
         SemaphoreHandle_t uart_tx_mutex_ = nullptr;
@@ -162,6 +172,10 @@ namespace ecodan
 
             connected = false;
             initialCount = 0;
+            // Commands queued for the closed session are dead weight: their
+            // acks can never arrive, so drop them instead of burning retries.
+            while (!cmdQueue.empty())
+                cmdQueue.pop();
             disconnect();
         };
         bool initialCmdCompleted() { return initialCount == 3; };
@@ -178,6 +192,10 @@ namespace ecodan
 
         void proxy_ping();
         bool proxy_available();
+        void mark_request_pending(Message& msg);
+        void clear_request_pending();
+        bool request_in_flight();
+        bool shadow_connected();
         void serial_io_task();
         void process_serial_byte(uint8_t byte, Message& buffer, bool is_proxy_message);
         

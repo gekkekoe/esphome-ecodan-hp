@@ -36,6 +36,9 @@ namespace ecodan
         }
 
         if (buffer.get_write_offset() == buffer.size()) {
+                if (buffer.type() == MsgType::SET_CMD && is_proxy_message)
+                    ESP_LOGW("ecodan.diag", "slave SET in: pt=0x%02X ignore=%d",
+                             static_cast<uint8_t>(buffer.payload_type<uint8_t>()), (int)this->ignoreSlaveCMDs);
             if (buffer.verify_checksum()) {
                 if (is_proxy_message) { // proxy comm
 
@@ -47,6 +50,7 @@ namespace ecodan
                             // send ack and drop cmd
                             proxy_uart_->write_array(ack_response, sizeof(ack_response));
                             buffer.reset();
+                            ESP_LOGW("ecodan.diag", "slave SET acked locally (dropped)");
                             //ESP_LOGD(TAG, "Dropping slave cmd");
                             return;
                         case SetType::CONTROLLER_SETTING:
@@ -57,33 +61,68 @@ namespace ecodan
                         }
                     }
                     
+
+                    if (buffer.matches(first_request, sizeof(first_request))) {
+                        proxy_uart_->write_array(expected_first_response, sizeof(expected_first_response));
+                        //ESP_LOGD(TAG, "Handshake: First request detected, sending response.");
+                        buffer.reset();
+                        return;
+                    }
+                    if (buffer.matches(second_request, sizeof(second_request))) {
+                        proxy_uart_->write_array(expected_second_response, sizeof(expected_second_response));
+                        //ESP_LOGD(TAG, "Handshake: Second request detected, sending response. Handshake complete!");
+                        buffer.reset();
+                        return;
+                    }
+                    if (buffer.type() == MsgType::CONNECT_CMD) {
+                        proxy_uart_->write_array(connect_response, sizeof(connect_response));
+                        //ESP_LOGD(TAG, "Connect frame from proxy interface answered locally.");
+                        buffer.reset();
+                        return;
+                    }
+
+                    if (buffer.matches(keep_alive_request, sizeof(keep_alive_request))) {
+                        proxy_uart_->write_array(keep_alive_response, sizeof(keep_alive_response));
+                        //ESP_LOGD(TAG, "keep alive request detected");
+                        buffer.reset();
+                        return;
+                    }
+
+                    if ((buffer.type() == MsgType::GET_CMD || buffer.type() == MsgType::GET_CONFIGURATION) &&
+                        request_in_flight()) {
+                        uint8_t cached_length = 0;
+                        const uint8_t* cached = response_cache_.lookup(buffer.buffer(), buffer.get_write_offset(), &cached_length);
+                        if (cached != nullptr) {
+                            ESP_LOGD(TAG, "MITM replay for GET 0x%02X", static_cast<uint8_t>(buffer.payload_type<GetType>()));
+                            proxy_uart_->write_array(cached, cached_length);
+                            buffer.reset();
+                            return;
+                        }
+                    }
+
                     // proxy full packet only
                     if (xSemaphoreTake(this->uart_tx_mutex_, (TickType_t)10) == pdTRUE) {
                         this->uart_->write_array(buffer.buffer(), buffer.get_write_offset());
                         xSemaphoreGive(this->uart_tx_mutex_);
                     }
 
-                    // handle handshake cached
-                    if (buffer.matches(first_request, sizeof(first_request))) {
-                        proxy_uart_->write_array(expected_first_response, sizeof(expected_first_response));
-                        //ESP_LOGD(TAG, "Handshake: First request detected, sending response.");
-                    }
-                    else if (buffer.matches(second_request, sizeof(second_request))) {
-                        proxy_uart_->write_array(expected_second_response, sizeof(expected_second_response));
-                        //ESP_LOGD(TAG, "Handshake: Second request detected, sending response. Handshake complete!");
-                    }
-                    // else if (buffer.matches(connect_request, sizeof(connect_request))) {
-                    //     proxy_uart_->write_array(connect_response, sizeof(connect_response));
-                    //     this->connected = true;
-                    //     //ESP_LOGD(TAG, "Incoming connect request from proxy interface");
-                    // }
-                    else if (buffer.matches(keep_alive_request, sizeof(keep_alive_request))) {
-                        proxy_uart_->write_array(keep_alive_response, sizeof(keep_alive_response));
-                        //ESP_LOGD(TAG, "keep alive request detected");
-                    } 
-
                 } else { // FTC comm
-                    if (this->proxy_available())
+                    // Our outstanding request got its answer: close the
+                    // bus-owning window. Note a response to the proxy's own
+                    // identical request can be consumed here as well; that
+                    // only costs the proxy one retry, it never sees wrong data.
+                    const bool matching_response = request_in_flight() &&
+                        pending_res_type_.load() == static_cast<uint8_t>(buffer.type()) &&
+                        buffer.payload_type<uint8_t>() == pending_payload_type_.load();
+                    if (matching_response)
+                        clear_request_pending();
+
+                    // Learn every slave answer, proxy-initiated ones included.
+                    response_cache_.fill(buffer.buffer(), buffer.get_write_offset());
+
+                    // Own GET answers are not mirrored back: the proxy never
+                    // asked for them. SET acks keep being mirrored as before.
+                    if (this->proxy_available() && !(matching_response && buffer.type() == MsgType::GET_RES))
                         this->proxy_uart_->write_array(buffer.buffer(), buffer.get_write_offset());
                     // enqueue full packet 
                     if (uxQueueSpacesAvailable(this->rx_message_queue_) == 0) {
@@ -146,6 +185,8 @@ namespace ecodan
         if (xSemaphoreTake(this->uart_tx_mutex_, (TickType_t)100) == pdTRUE) {    
             uart_->write_array(msg.buffer(), msg.size());
             xSemaphoreGive(this->uart_tx_mutex_);
+            // Opens the MITM bus-owning window until our answer arrives.
+            mark_request_pending(msg);
         } else {
             ESP_LOGE(TAG, "failed to acquire uart_tx_mutex");
         }
