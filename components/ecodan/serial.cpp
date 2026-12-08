@@ -88,8 +88,10 @@ namespace ecodan
                         return;
                     }
 
-                    if ((buffer.type() == MsgType::GET_CMD || buffer.type() == MsgType::GET_CONFIGURATION) &&
-                        request_in_flight()) {
+                    // Proxy GETs are answered from the response cache
+                    // immediately
+                    if (buffer.type() == MsgType::GET_CMD ||
+                        buffer.type() == MsgType::GET_CONFIGURATION) {
                         uint8_t cached_length = 0;
                         const uint8_t* cached = response_cache_.lookup(buffer.buffer(), buffer.get_write_offset(), &cached_length);
                         if (cached != nullptr) {
@@ -143,6 +145,12 @@ namespace ecodan
         static Message proxy_rx_buffer_;
 
         while (true) {
+            if (this->io_pause_.load()) {
+                // Reboot in progress: the uart drivers are about to be
+                // deleted; stay parked until the chip restarts.
+                this->io_paused_ack_.store(true);
+                vTaskDelay(portMAX_DELAY);
+            }
             // handle proxy port (slave -> ftc)
             if (this->proxy_uart_ && this->uart_) {
                 if (this->proxy_uart_->available() > 0) {
