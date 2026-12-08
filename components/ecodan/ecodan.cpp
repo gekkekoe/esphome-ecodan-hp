@@ -40,6 +40,15 @@ namespace ecodan
         );
     }
 
+    void EcodanHeatpump::on_shutdown() {
+        this->io_pause_.store(true);
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+        while (!this->io_paused_ack_.load() && std::chrono::steady_clock::now() < deadline)
+            vTaskDelay(pdMS_TO_TICKS(2));
+        if (!this->io_paused_ack_.load())
+            ESP_LOGW(TAG, "on_shutdown: serial_io_task did not acknowledge pause in time");
+    }
+
 
     void EcodanHeatpump::publish_state(const std::string& sensorKey, float sensorValue) {
         auto sensor_it = sensors.find(sensorKey);

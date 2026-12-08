@@ -153,7 +153,8 @@ bool EcodanDashboard::canHandle(AsyncWebServerRequest *request) const {
           url == "/vt-test" ||
           url == "/dashboard/setup" ||
           url == "/dashboard/state" || url == "/dashboard/set" ||
-          url == "/dashboard/history" || url == "/dashboard/odin" ||
+          url == "/dashboard/history" || url == "/dashboard/daily" ||
+          url == "/dashboard/odin" ||
           url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js");
 }
 
@@ -169,6 +170,7 @@ void EcodanDashboard::handleRequest(AsyncWebServerRequest *request) {
   else if (url == "/dashboard/state")                   handle_state_(request);
   else if (url == "/dashboard/set")                     handle_set_(request);
   else if (url == "/dashboard/history")                 handle_history_request_(request);
+  else if (url == "/dashboard/daily")                 handle_daily_request_(request);
   else if (url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js") {
     handle_js_(request);
   }
@@ -1239,6 +1241,8 @@ void EcodanDashboard::record_history_() {
       //ESP_LOGI(TAG, "record_history_: trigger flush lfs_trigger_");
       xSemaphoreGive(lfs_trigger_);
   }
+
+  capture_daily_perf_(ts);
 }
 
 void EcodanDashboard::handle_history_request_(AsyncWebServerRequest *request) {
@@ -1416,6 +1420,146 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
     httpd_resp_send_chunk(req, nullptr, 0);
 }
 
+
+void EcodanDashboard::capture_daily_perf_(time_t ts) {
+  struct tm dt{};
+  localtime_r(&ts, &dt);
+  const int32_t day_key = dt.tm_year * 366 + dt.tm_yday;
+  const int secs_today = dt.tm_hour * 3600 + dt.tm_min * 60 + dt.tm_sec;
+
+  auto get = [](sensor::Sensor *s) -> float {
+    return (s && s->has_state() && !std::isnan(s->state)) ? s->state : NAN;
+  };
+  const float v[6] = { get(heating_consumed_), get(heating_produced_),
+                       get(cooling_consumed_), get(cooling_produced_),
+                       get(dhw_consumed_),     get(dhw_delivered_) };
+  bool any_valid = false;
+  for (float x : v) if (!std::isnan(x)) any_valid = true;
+  if (!any_valid) return;
+
+  auto value_or = [](float x) -> float { return std::isnan(x) ? 0.0f : std::max(x, 0.0f); };
+
+  if (last_perf_day_ < 0) {
+    last_perf_day_ = day_key;
+    for (int i = 0; i < 6; i++) perf_day_total_[i] = value_or(v[i]);
+    return;
+  }
+
+  if (perf_pending_) {
+    float tot_cand = 0.0f, tot_v = 0.0f;
+    for (int i = 0; i < 6; i++) { tot_cand += perf_cand_[i]; tot_v += value_or(v[i]); }
+    const bool dropped  = (tot_v + 0.05f < tot_cand);
+    const bool quiet    = (tot_cand < 0.2f && tot_v < 0.2f);
+    const bool too_late = (millis() - perf_pending_since_ > 6u * 3600u * 1000u);
+    if (!dropped && !quiet && !too_late) {
+      for (int i = 0; i < 6; i++)
+        if (!std::isnan(v[i])) perf_cand_[i] = std::max(perf_cand_[i], value_or(v[i]));
+      return;
+    }
+
+    DailyPerfRecord rec{};
+    rec.day_ts = perf_pending_day_ts_;
+    memcpy(rec.values, perf_cand_, sizeof(rec.values));
+
+    bool wrote = false;
+    if (history_mutex_ != NULL &&
+        xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) == pdTRUE) {
+      const size_t pos = daily_head_ % daily_max_;
+      daily_head_ = (daily_head_ + 1) % daily_max_;
+      if (daily_count_ < daily_max_) daily_count_++;
+      FILE *f = fopen(LFS_DAILY_PATH, "r+b");
+      if (f != nullptr) {
+        fseek(f, LFS_DATA_OFFSET + pos * sizeof(rec), SEEK_SET);
+        wrote = (fwrite(&rec, sizeof(rec), 1, f) == 1);
+        if (wrote) {
+          CircularFileHeader hdr{};
+          fseek(f, 0, SEEK_SET);
+          if (fread(&hdr, sizeof(hdr), 1, f) == 1) {
+            hdr.head  = (uint32_t)daily_head_;
+            hdr.count = (uint32_t)daily_count_;
+            fseek(f, 0, SEEK_SET);
+            fwrite(&hdr, sizeof(hdr), 1, f);
+          }
+        }
+        fclose(f);
+      }
+      xSemaphoreGive(history_mutex_);
+    }
+    ESP_LOGI(TAG, "daily perf %s (%s): h %.1f/%.1f c %.1f/%.1f dhw %.1f/%.1f kWh",
+             wrote ? "stored" : "LOST",
+             dropped ? "reset seen" : (quiet ? "quiet day" : "6h cap"),
+             rec.values[0], rec.values[1], rec.values[2],
+             rec.values[3], rec.values[4], rec.values[5]);
+
+    perf_pending_ = false;
+    last_perf_day_ = day_key;
+    for (int i = 0; i < 6; i++) perf_day_total_[i] = value_or(v[i]);
+    return;
+  }
+
+  if (day_key == last_perf_day_) {
+    for (int i = 0; i < 6; i++)
+      if (!std::isnan(v[i])) perf_day_total_[i] = std::max(perf_day_total_[i], value_or(v[i]));
+    return;
+  }
+
+  for (int i = 0; i < 6; i++) perf_cand_[i] = value_or(perf_day_total_[i]);
+  perf_pending_day_ts_ = (uint32_t)(ts - secs_today - 86400);
+  perf_pending_since_ = millis();
+  perf_pending_ = true;
+  ESP_LOGI(TAG, "daily perf: date rolled over, watching for yesterday's final totals");
+}
+
+void EcodanDashboard::handle_daily_request_(AsyncWebServerRequest *request) {
+  httpd_req_t *req = *request;
+  httpd_resp_set_status(req, "200 OK");
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+
+  DailyPerfRecord recs[MAX_DAILY];
+  size_t head = 0, count = 0;
+  const size_t max = daily_max_;
+  if (history_mutex_ != NULL &&
+      xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) == pdTRUE) {
+    head = daily_head_; count = daily_count_;
+    xSemaphoreGive(history_mutex_);
+  }
+  if (count > 0) {
+    FILE *f = fopen(LFS_DAILY_PATH, "rb");
+    if (f == nullptr) {
+      count = 0;
+    } else {
+      const size_t start = (head + max - count) % max;
+      const size_t first = std::min(count, max - start);
+      fseek(f, LFS_DATA_OFFSET + start * sizeof(DailyPerfRecord), SEEK_SET);
+      size_t got = fread(recs, sizeof(DailyPerfRecord), first, f);
+      if (count > first) {
+        fseek(f, LFS_DATA_OFFSET, SEEK_SET);
+        got += fread(recs + first, sizeof(DailyPerfRecord), count - first, f);
+      }
+      fclose(f);
+      count = got;
+    }
+  }
+
+  std::string out = "[";
+  char buf[160];
+  for (size_t i = 0; i < count; i++) {
+    time_t t = (time_t)recs[i].day_ts;
+    struct tm dt{};
+    localtime_r(&t, &dt);
+    snprintf(buf, sizeof(buf),
+             "{\"d\":\"%04d-%02d-%02d\",\"hc\":%.1f,\"hp\":%.1f,\"cc\":%.1f,\"cp\":%.1f,\"dc\":%.1f,\"dp\":%.1f}",
+             1900 + dt.tm_year, 1 + dt.tm_mon, dt.tm_mday,
+             recs[i].values[0], recs[i].values[1], recs[i].values[2],
+             recs[i].values[3], recs[i].values[4], recs[i].values[5]);
+    out += buf;
+    if (i + 1 < count) out += ",";
+  }
+  out += "]";
+  httpd_resp_send(req, out.c_str(), out.size());
+}
 
 }  // namespace asgard_dashboard
 }  // namespace esphome

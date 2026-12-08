@@ -45,6 +45,15 @@ struct MinuteRecord {
 };
 static_assert(sizeof(MinuteRecord) == 64, "MinuteRecord must be 64 bytes");
 
+struct DailyPerfRecord {
+    uint32_t day_ts;
+    float    values[6];
+};
+static_assert(sizeof(DailyPerfRecord) == 28, "DailyPerfRecord must be 28 bytes");
+
+inline constexpr const char* LFS_DAILY_PATH = "/lfs/history_day.bin";
+inline constexpr size_t MAX_DAILY = 30;
+
 // ── Circular-buffer file header (64 bytes) ────────────────────────────────────
 // Describes the minute-history ring; a ring smaller than MAX_MINUTES runs at its own max_records.
 struct CircularFileHeader {

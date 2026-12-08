@@ -340,6 +340,10 @@ void EcodanDashboard::setup_lfs() {
     // overwrite the newest records of the last hour instead of the oldest.
     lfs_helper::repair_head(LFS_MINUTES_PATH, history_max_, history_head_, history_count_);
 
+    lfs_helper::init_circular_file(LFS_DAILY_PATH, sizeof(DailyPerfRecord),
+                                   MAX_DAILY, daily_max_, daily_head_, daily_count_);
+    lfs_helper::repair_head(LFS_DAILY_PATH, daily_max_, daily_head_, daily_count_);
+
 }
 
 // ── History flush task (minute records) ──────────────────────────────────────

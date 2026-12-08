@@ -160,9 +160,12 @@ namespace ecodan
         // connecting to us needs no separate trigger.
         std::atomic<bool> last_session_cmd_connect_{false};
         TaskHandle_t serial_io_task_handle_ = nullptr;
+        std::atomic<bool> io_pause_{false};
+        std::atomic<bool> io_paused_ack_{false};
         QueueHandle_t rx_message_queue_ = nullptr;
         SemaphoreHandle_t uart_tx_mutex_ = nullptr;
 
+        void on_shutdown() override;
         bool serial_tx(Message& msg);
         
         bool disconnect();

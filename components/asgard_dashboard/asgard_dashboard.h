@@ -603,6 +603,16 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   uint32_t          last_history_time_{0};
   uint32_t          last_header_persist_ms_{0};   // head/count bookmark, see LFS_HEADER_PERSIST_MS
 
+  size_t            daily_max_{MAX_DAILY};
+  size_t            daily_head_{0};
+  size_t            daily_count_{0};
+  int32_t           last_perf_day_{-1};
+  float             perf_day_total_[6] = {NAN,NAN,NAN,NAN,NAN,NAN};
+  bool              perf_pending_{false};
+  float             perf_cand_[6] = {0,0,0,0,0,0};
+  uint32_t          perf_pending_day_ts_{0};
+  uint32_t          perf_pending_since_{0};
+
 
   void setup_lfs();
   static void lfs_task_(void* arg);
@@ -624,6 +634,8 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   // ── HTTP helpers ──────────────────────────────────────────────────────────
 
   void record_history_();
+  void capture_daily_perf_(time_t ts);
+  void handle_daily_request_(AsyncWebServerRequest *request);
   void handle_history_request_(AsyncWebServerRequest *request);
   void send_minute_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts);
   void handle_js_(AsyncWebServerRequest *request);
