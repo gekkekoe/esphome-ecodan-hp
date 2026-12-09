@@ -317,6 +317,13 @@ namespace ecodan
             return DhwTemperature;
         }
 
+        //  FTC | mixing tank | mixing valve | THW10   | live zone feed  | step feed
+        //  ----+-------------+--------------+---------+-----------------+------------
+        //  5   | on          | on           | absent  | THW6 (1m from 1)| primary
+        //  7   | on          | off          | present | THW6 after tank | primary
+        //  6   | on          | off          | absent  | THW6 after tank | zone feed
+        //  6   | on          | on           | absent  | THW6, pump on   | zone feed
+
         bool should_guard_primary_feed_temp() const {
             if (has_mixing_tank()) {
                 // Mixing tank with THW10 and without mixing valve need to step limit on primary feed

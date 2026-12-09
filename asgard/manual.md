@@ -70,7 +70,7 @@ While Asgard is highly capable, it is important to set the right expectations re
 > **Note:** Some SUZ units do not support service codes and will not show certain sensors (compressor starts, liquid pipe, ...).
 
 - **Proxy (pass-through) port:** the **SL/PX** port lets you keep an official or third-party module connected alongside Asgard.
-  - **Supported via proxy:** modern MelCloud Wi-Fi adapters (e.g. **MAC-567IF-E**), the older **PAC-WF010-E** Wi-Fi module, and **Procon** Modbus interfaces.
+  - **Supported via proxy:** modern MelCloud Wi-Fi adapters (e.g. **MAC-597IF-E**), the older **PAC-WF010-E** Wi-Fi module, and **Procon** Modbus interfaces.
 
 - **Room temperature sensor resolution:** Auto Adaptive works best with a room sensor that reports at **0.1 °C resolution** (e.g. a wired DS18B20, or a Home Assistant sensor. REST API can also be used to push sensor data). The sensor in the main Mitsubishi display (MRC) or a wireless thermostat (RCx) only reports in **0.5 °C steps** — use it only if no other sensor is available.
 - **Virtual thermostats:** the R1/R2 relay inputs (IN1/IN6) are what allow Asgard to directly start/stop the heat pump. If you do not wire them, Auto Adaptive can still run by reading the room temperature from another source (MRC, REST API), but Asgard can then only act through the heat pump's own climate modes.
