@@ -30,7 +30,7 @@ then set up Auto Adaptive Control.
 
 | Guide | What it covers |
 |-------|----------------|
-| [FAQ](faq.md) | Wi-Fi drops, short cycling, missing sensors in proxy mode, log viewing, DHW. |
+| [FAQ](faq.md) | Wi-Fi drops, short cycling, missing sensors, log viewing, DHW. |
 | [Log viewer](logviewer.html) | Browser-based live log stream you can save to a file. |
 
 ## Asgard hardware

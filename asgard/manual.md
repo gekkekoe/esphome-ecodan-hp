@@ -67,8 +67,6 @@ While Asgard is highly capable, it is important to set the right expectations re
 > - **The DHW setpoint is panel-only.** Writes over CN105 are acknowledged but ignored. Workaround: use **DHW Force** and stop it from Home Assistant at the target temperature.
 > - **Software "prohibit heating" has no effect in compensation-curve mode.** The server-control prohibit flags do not stop heating while the unit runs on its weather compensation curve — the heat pump keeps heating with prohibit active. Use a control mode Asgard can command directly (**flow temperature mode**, whose flow setpoint is writable on the FTC4) or a hardware contact on **IN1/IN6** to stop heating.
 
-> **Note:** When a Melcloud or Procon is connected to the proxy port, some data (service code: fan speed, compressor starts, liquid pipe temps, discharge temp and discharge superheat) are not retrieved
-
 > **Note:** Some SUZ units do not support service codes and will not show certain sensors (compressor starts, liquid pipe, ...).
 
 - **Proxy (pass-through) port:** the **SL/PX** port lets you keep an official or third-party module connected alongside Asgard.

@@ -32,26 +32,19 @@ Short cycling occurs when the heat pump turns on and off frequently (e.g., runni
     * If a short cycle is unavoidable, it enforces a **"Lockout"** period where the pump is held off for a set time (e.g., 30 mins) to protect the compressor.
 * If your unit is oversized then consider heating in blocks of couple of hours. Turn off heating at night to let the floor cool down.
 
-## 3. Why is some data not available in Proxy Mode?
-
-In **Proxy Mode**, the ESP32 acts as a "Man-in-the-Middle" or passive listener between the Heat Pump and another controller (like the official MelCloud Wi-Fi adapter).
-
-* **Passive Observer:** The ESP will not ask (poll) the heat pump for data because doing so would collide with the signals from the main controller (MelCloud). It will only "listen" to the conversation that is already happening.
-* **Missing Packets:** If the MelCloud adapter doesn't ask for a specific piece of data (e.g., "Outdoor Unit Thermistors" or "Energy Consumption"), the heat pump never sends it, and therefore the ESP never sees it.
-
-## 4. Why are some sensors unavailable on my unit?
+## 3. Why are some sensors unavailable on my unit?
 
 Outdoor unit sensors are not always available by default. Retrieving them requires service calls which take a long time (~5s) and block other communications. Therefore, I only query a limited set of sensors: `COMPRESSOR_STARTS`, `TH4_DISCHARGE_TEMP`, `TH3_LIQUID_PIPE1_TEMP`, `DISCHARGE_SUPERHEAT`, and `FAN_SPEED`.
 
 Newer FTC7+ systems can also report `TH6_2_PHASE_PIPE_TEMP`, `TH32_SUCTION_PIPE_TEMP`, `TH8_HEAT_SINK_TEMP`, and `SUB_COOL` without requiring service calls. These will be automatically exposed if available.
 
-## 5. How can I monitor logs?
+## 4. How can I monitor logs?
 
 Download/save the [logviewer.html](https://raw.githubusercontent.com/gekkekoe/esphome-ecodan-hp/refs/heads/main/docs/logviewer.html) to your computer locally. Open `logviewer.html` with a browser and connect to the ESP ip. It should stream logging and you will be able to save it to a file.
 
 Asgard users can navigate to `http://esp_ip/dashboard` and click on the Logs tab.
 
-## 6. Why is the force DHW switch not working?
+## 5. Why is the force DHW switch not working?
 
 DHW is prohibited by one of the following:
 * Hour schedules in MRC/Melcloud
