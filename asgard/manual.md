@@ -23,7 +23,7 @@
 12. [Settings — Auto Adaptive](#12-settings--auto-adaptive)
 13. [Settings — DHW & Legionella](#13-settings--dhw--legionella)
 14. [Settings — Advanced Control](#14-settings--advanced-control)
-15. [Misc Tab — Power, Modes & 1-Wire Sensors](#15-misc-tab--power-modes--1-wire-sensors)
+15. [Misc Tab — Power, Modes, Oil Return & 1-Wire Sensors](#15-misc-tab--power-modes-oil-return--1-wire-sensors)
 16. [Solver Tab (ODIN Module)](#16-solver-tab-odin-module)
 17. [System Tab](#17-system-tab)
 18. [Firmware — Variants, OTA & USB Recovery](#18-firmware--variants-ota--usb-recovery)
@@ -367,7 +367,7 @@ The standalone dashboard is served by the device itself at `http://ecodan-heatpu
 |-----|---------|
 | **Monitor** | Live charts — system status timeline, temperatures, compressor frequency, condenser performance, COP stats |
 | **Settings** | All configuration: zones, Auto Adaptive, DHW, Advanced Control |
-| **Misc** | Power / Stand-by, Service Codes and Holiday Mode, plus 1-Wire / DS18x20 probe readings, calibration offsets and role mapping (see [Section 15](#15-misc-tab--power-modes--1-wire-sensors)) |
+| **Misc** | Power / Stand-by, Service Codes and Holiday Mode, Oil Return Boost, plus 1-Wire / DS18x20 probe readings, calibration offsets and role mapping (see [Section 15](#15-misc-tab--power-modes-oil-return--1-wire-sensors)) |
 | **Solver** | ODIN integration — hidden by default, enabled in Advanced Control (see [Section 16](#16-solver-tab-odin-module)) |
 | **System** | Settings backup, firmware updates (OTA), system logs |
 
@@ -395,7 +395,7 @@ The firmware version is shown in the top-right corner next to the **last update*
 ### Data storage
 
 - **Live state** is polled from the device every 5 seconds.
-- **Minute-level chart history** is stored on the device for **7 days** — use the Calendar view in Monitor and Solver to browse it.
+- **Minute-level chart history** is stored on the device for **30 days** — use the Calendar view in Monitor and Solver to browse it.
 - **Hourly aggregates** are retained for up to **2 years** and feed the daily physics averages in the Solver tab.
 - **ODIN data** (the last 72 hours of plans, prices, and weather) is cached on the device and survives reboots.
 
@@ -410,7 +410,7 @@ The **Monitor** tab is the main real-time view of your heat pump.
 At the top of the tab you can switch between:
 
 - **Live** — the last 24 hours, continuously updated.
-- **Calendar** — pick a **Date** and a **Range** (1, 2 or 3 days) to browse the stored history (up to 7 days back).
+- **Calendar** — pick a **Date** and a **Range** (1, 2 or 3 days) to browse the stored history (up to 30 days back).
 
 ### System Status Timeline
 
@@ -427,8 +427,11 @@ The main temperature chart with a **Reset Zoom** button:
 | **Z1 Target / Z2 Target** | The room temperature targets set for each zone |
 | **Z1 Current / Z2 Current** | The measured room temperature for each zone |
 | **Z1 Flow Setpoint / Z2 Flow Setpoint** | The flow temperature setpoint being commanded for each zone (dashed) |
+| **DHW Tank** | Domestic hot water tank temperature (dashed) |
 
 The chart is zoomable — drag to select a time range, then use **Reset Zoom** to go back to the full view.
+
+Every legend item is clickable: click one to show or hide that line. Your selection is remembered in the browser and survives reloads.
 
 ### Compressor Frequency
 
@@ -446,13 +449,15 @@ Useful for spotting refrigerant-side issues (e.g. abnormal liquid pipe temperatu
 
 ### Performance
 
-Daily efficiency statistics for each mode:
+Efficiency statistics for each mode:
 
 | Mode | Fields |
 |------|--------|
 | **Heating** | COP, electricity in (kWh) / heat out (kWh) |
 | **Cooling** | COP, electricity in (kWh) / cooling out (kWh) |
 | **DHW** | COP, electricity in (kWh) / heat out (kWh) |
+
+In **Live** mode these are today's running totals, updated continuously. In **Calendar** mode they are the stored end-of-day record for the selected date — the device keeps the last 30 days. A day without a stored record stays blank; the card titles show which date the numbers belong to.
 
 > **Note:** on **FTC5** boards the per-hour energy values are not available (see [Section 2](#2-compatibility--known-limitations)) — daily totals are used as a fallback.
 
@@ -640,9 +645,9 @@ Protects the compressor from very short run cycles:
 
 ---
 
-## 15. Misc Tab — Power, Modes & 1-Wire Sensors
+## 15. Misc Tab — Power, Modes, Oil Return & 1-Wire Sensors
 
-The **Misc** tab holds the heat-pump switches that don't belong to a zone, plus the **1-Wire / DS18x20 temperature probes** on the Asgard 1-Wire bus — **Sensor 0 … Sensor 5**, one sub-card each, reading in the sub-card header. A probe that isn't on the bus reads **—**; the tab is always in the navigation bar.
+The **Misc** tab holds the heat-pump switches that don't belong to a zone, the **Oil Return Boost** card, plus the **1-Wire / DS18x20 temperature probes** on the Asgard 1-Wire bus — **Sensor 0 … Sensor 5**, one sub-card each, reading in the sub-card header. A probe that isn't on the bus reads **—**; the tab is always in the navigation bar.
 
 ### Power & Modes
 
@@ -651,6 +656,23 @@ The **Misc** tab holds the heat-pump switches that don't belong to a zone, plus 
 | **Power** | Power On / Stand-by for the whole heat pump. |
 | **Service Codes** | Enables service-codes mode to read additional diagnostic sensors (compressor starts, pipe temperatures, super/subcool, fan speed). **Turn OFF before manually reading codes from your MRC display** and turn back ON when done. Always return to the MRC main screen before toggling — service codes will not work otherwise. |
 | **Holiday Mode** | Enables Holiday Mode on the heat pump, overriding normal scheduling. |
+
+### Oil Return Boost
+
+*For split units — on a monobloc the card shows a note and the controls are disabled.*
+
+After the compressor has heated for many hours at low speed, oil migrates out of it and into the circuit. When triggered, Asgard briefly lifts the heating flow target so the compressor steps up and carries the oil back — the manufacturer's "oil return" routine, implemented as a flow-target floor. It only acts while heating with Auto-Adaptive active, and never above the zone's maximum flow temperature.
+
+| Control | Description |
+|---------|-------------|
+| **Enable** | Master switch for the oil-return routine. |
+| **Low Speed Threshold** | Compressor frequency (Hz) below which running counts toward the low-speed accumulator. Any run at or above it resets the count. |
+| **Low Speed Hours** | Cumulative low-speed heating hours that trigger a boost. A compressor stop longer than 10 minutes resets the count — the restart ramp already returns oil. |
+| **Boost Duration** | How long the flow-target floor stays active once triggered (manufacturer routines run about 5 minutes). |
+| **Flow Target Bump** | During the boost the flow target is floored at the current target plus this bump (0.5 °C steps), capped by the zone maximum flow temperature. |
+| **Min Interval** | Fixed 12 h minimum gap between boosts — not editable by design. |
+
+The card also shows the live status — **Off**, **Armed** (enabled, accumulating) or **Boosting** — and the current low-speed hour accumulator.
 
 ### 1-Wire Temperature Probes
 
