@@ -165,6 +165,10 @@ Look at the main control board for a connector labelled **CN105**.
 
 ### Step 3 — Connect the PCB
 
+> [!DANGER]
+> ⚠️ **The breaker must be OFF for every DIP switch change — no exceptions.**
+> Flip no DIP switch while the heat pump is live: the terminals around the FTC board carry **230 V**, and a slip with the board powered is how boards (and people) get hurt. Power off at the breaker panel and wait until **no LED on the board is still lit** — only then touch a switch ([Section 5](#5-safety-warnings)).
+
 1. Plug the provided cable into the **CN105** port on the heat pump. The plug is keyed — do not force it.
 2. Plug the other end into the **HP** port on the Asgard PCB.
 
@@ -189,6 +193,9 @@ The virtual thermostat can take its room temperature from three sources — the 
 |---|---|---|---|
 | **DIP switches** | **SW2-1 ON** (zone 1) / **SW3-1 ON** (zone 2, optional if installed), **SW1-8 OFF** | **SW2-1 ON** (zone 1) / **SW3-1 ON** (zone 2, optional if installed), **SW1-8 ON** | **SW2-1 ON** (zone 1) / **SW3-1 ON** (zone 2, optional if installed), **SW1-8 OFF** |
 | **Master or zone config** <br>*Initial settings → Room sensor settings → Sensor setting → Sensor setting* | **MRC** | **RCx** | **MRC** |
+
+
+⚠️ The DIP switches in the table above are changed **only with the breaker off** — see the warning at the top of [Step 3](#step-3--connect-the-pcb).
 
 The full option list per source lives in [Section 8 — Setup Wizard](#8-setup-wizard).
 
