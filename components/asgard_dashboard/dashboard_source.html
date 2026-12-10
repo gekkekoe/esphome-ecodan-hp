@@ -325,6 +325,112 @@ header {
     color: var(--warn);
     line-height: 1.5;
   }
+
+  /* XMAS-TRAIN: BEGIN easter egg. Every part of it carries an XMAS-TRAIN marker: the CSS
+     below, the button, the snow layer and the track on the Compressor Frequency card,
+     and the xmas script before </body>. `grep -n XMAS-TRAIN dashboard_source.html` lists
+     all of it; delete those blocks and the egg is gone. The button shows between
+     1 December and 6 January; snow fills this chart and the Polar Express 4960 rides its
+     bottom edge — Santa stands in a boxcar of buffer tanks and throws kadoken while a
+     second car carries SUZ-SWM40s, the same art as odin-next's Kadoken. */
+  #xmas-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+               z-index: 3; display: none; }
+  body.xmas-on #xmas-snow { display: block; }
+  #xmas-snow .drop { position: absolute; top: -8px; animation-name: xmas-fall;
+                     animation-timing-function: linear; animation-iteration-count: infinite; }
+  #xmas-snow .bit { display: block; border-radius: 50%; background: #eaf2ff;
+                    animation-name: xmas-sway; animation-timing-function: ease-in-out;
+                    animation-iteration-count: infinite; animation-direction: alternate; }
+  /* Every flake carries its own --drift and --sway, so no two fall the same line. */
+  @keyframes xmas-fall { 0% { transform: translate(0, -8px); opacity: 0; }
+                         10% { opacity: .95; } 85% { opacity: .8; }
+                         100% { transform: translate(var(--drift, -14px), 206px); opacity: 0; } }
+  @keyframes xmas-sway { from { transform: translateX(0); } to { transform: translateX(var(--sway, 10px)); } }
+  /* The track is the bottom edge of the Compressor Frequency card itself. */
+  #xmas-track { position: absolute; left: 0; right: 0; bottom: 0; height: 142px;
+                pointer-events: none; z-index: 5; overflow: hidden;
+                border-radius: 0 0 10px 10px; display: none; }
+  body.xmas-on #xmas-track { display: block; }
+  #xmas-track .railhead { position: absolute; left: 0; right: 0; bottom: 12px; height: 2px;
+                          background: #4a5871; }
+  #xmas-track .ties { position: absolute; left: 0; right: 0; bottom: 4px; height: 8px;
+                      background: repeating-linear-gradient(90deg, #26314a 0 6px, transparent 6px 22px); }
+  #xmas-train { position: absolute; left: -460px; bottom: 12px; will-change: transform; }
+  #xmas-train svg { width: 420px; height: 113px; display: block; overflow: visible; }
+  body.xmas-on #xmas-train { animation: xmas-drive 26s linear infinite; }
+  @keyframes xmas-drive { from { transform: translateX(0); }
+                          to { transform: translateX(calc(100vw + 500px)); } }
+  /* The elf: every lap, at the start, Santa hurls a helper out of the car. It
+     lands behind the last wagon, runs the whole way shouting WAIT! and is swept
+     off screen with the train. All of it keyed to the drive cycle — pure CSS. */
+  #xmas-elf { position: absolute; left: -460px; bottom: 12px; width: 0; height: 0;
+              display: none; will-change: transform; }
+  body.xmas-on #xmas-elf { display: block; animation: xmas-drive 26s linear infinite; }
+  .elfhop { position: absolute; left: 0; bottom: 0; width: 26px; height: 32px; }
+  body.xmas-on .elfhop { animation: xmas-elfhop 26s linear infinite; }
+  @keyframes xmas-elfhop {
+    0%, 36% { transform: translate(210px, -26px) rotate(-20deg); }
+    39.5% { transform: translate(70px, -86px) rotate(-320deg); }
+    43% { transform: translate(-40px, 0) rotate(-720deg); }
+    46% { transform: translate(-48px, 0) rotate(-720deg); }
+    100% { transform: translate(-140px, 0) rotate(-720deg); } }
+  .elfhop svg { position: absolute; left: 0; bottom: 0; overflow: visible;
+                transform: rotate(7deg); transform-origin: 50% 92%; }
+  .elfleg, .elfarm { transform-box: view-box; animation: elf-run .32s linear infinite;
+                     animation-play-state: paused; }
+  .elfleg { transform-origin: 13px 20px; }
+  .elfleg.b, .elfarm { animation-delay: -.16s; }
+  .elfarm { transform-origin: 15.5px 14px; }
+  /* Asymmetric like a real stride: the foot is planted and travels back under
+     the body (stance), then snaps forward again in flight — that reads as
+     running to the right, a symmetric swing reads as moonwalking. */
+  @keyframes elf-run { 0% { transform: rotate(-30deg); }
+                       55% { transform: rotate(34deg); animation-timing-function: ease-in-out; }
+                       100% { transform: rotate(-30deg); } }
+  .elfbub { position: absolute; left: -44px; bottom: 30px; background: #fff8ea; border: 1.6px solid #c9a227;
+            border-radius: 8px; color: #b02020; font: 800 11px/1.2 monospace; padding: 3px 7px;
+            white-space: nowrap; opacity: 0; }
+  .elfbub::after { content: ""; position: absolute; right: -6px; bottom: 5px;
+                   border: 6px solid transparent; border-left-color: #fff8ea; }
+  /* The WAIT! shout is not a fixed window: xmasFrame toggles it at random
+     moments while the elf chases — appear and vanish like Santa's greeting. */
+  body.xmas-on .elfbub { animation: elfbob .55s ease-in-out infinite alternate; }
+  @keyframes elfbob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+  /* Bulb strings: a dotted stroke with round caps is a string of lights. */
+  #xmas-train .ls { fill: none; stroke-linecap: round; stroke-dasharray: .1 4.4; }
+  .whl { animation: xmas-spin 1.1s linear infinite; animation-play-state: paused;
+         transform-box: fill-box; transform-origin: center; }
+  @keyframes xmas-spin { to { transform: rotate(360deg); } }
+  .xarm { animation: xmas-wave 1.7s ease-in-out infinite; animation-play-state: paused;
+          transform-box: fill-box; transform-origin: 100% 80%; }
+  @keyframes xmas-wave { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(22deg); } }
+  /* Steam: every puff gets its own lifetime and drift. White at the chimney, rising
+     high above the loco while it spreads, wanders off downwind and thins out. */
+  .puff { animation: xmas-smoke var(--pdur, 3.6s) linear infinite; animation-play-state: paused;
+          transform-box: fill-box; transform-origin: center; }
+  @keyframes xmas-smoke { 0% { transform: translate(0, 0) scale(.5); opacity: 0; }
+                          10% { opacity: .95; }
+                          50% { transform: translate(var(--pdx, -22px), -33px) scale(1.75); opacity: .85; }
+                          100% { transform: translate(var(--pdx2, -52px), -58px) scale(3.1); opacity: 0; } }
+  /* The kadoken Santa throws: three nested animations so the flight is a real
+     parabola — constant horizontal speed, vertical hang-time and fall, linear tumble. */
+  .flyx { animation: xmas-flyx 1.9s linear forwards; }
+  @keyframes xmas-flyx { 0% { transform: translateX(0); opacity: 1; }
+                         88% { opacity: 1; }
+                         100% { transform: translateX(-250px); opacity: 0; } }
+  .flyy { animation: xmas-flyy 1.9s linear forwards; }
+  @keyframes xmas-flyy { 0% { transform: translateY(0);
+                               animation-timing-function: cubic-bezier(.12,.78,.42,1); }
+                         40% { transform: translateY(-70px);
+                               animation-timing-function: cubic-bezier(.55,0,.9,.55); }
+                         100% { transform: translateY(38px); } }
+  .flyr { animation: xmas-rot 1.9s linear forwards; transform-box: fill-box; transform-origin: center; }
+  @keyframes xmas-rot { to { transform: rotate(-440deg); } }
+  .glow { animation: xmas-glow 2.2s ease-in-out infinite alternate; animation-play-state: paused; }
+  @keyframes xmas-glow { from { opacity: .4; } to { opacity: .8; } }
+  /* Standstill costs nothing: nothing animates while the egg is off. */
+  body.xmas-on .whl, body.xmas-on .xarm, body.xmas-on .puff,
+  body.xmas-on .glow, body.xmas-on .elfleg, body.xmas-on .elfarm { animation-play-state: running; }
 </style>
 </head>
 <body>
@@ -482,10 +588,6 @@ header {
       <div id="monitor-calendar-container" style="display: none; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px;">
         <span style="color: var(--text3);">Date:</span>
         <input type="date" id="monitor-hist-date" onchange="onMonitorDateChanged()" style="background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 7px; outline: none; cursor: pointer;">
-        <span style="color: var(--text3); margin-left: 5px;">Range:</span>
-        <select id="monitor-hist-range" onchange="onMonitorDateChanged()" class="ctrl-select" style="max-width: 90px; margin-left: 0; padding: 4px 8px;">
-          <option value="1">1 Day</option><option value="2">2 Days</option><option value="3">3 Days</option>
-        </select>
       </div>
     </div>
   </div>
@@ -515,7 +617,7 @@ header {
     <div class="chart-container"><canvas id="tempChart"></canvas></div>
   </div>
 
-  <div class="chart-card full-width">
+  <div class="chart-card full-width" style="position: relative;">
     <div class="chart-header">
       <div class="section-title" style="margin:0">Compressor Frequency</div>
       <div class="chart-legend" id="freqLegend">
@@ -526,8 +628,230 @@ header {
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#c084fc"></div>Defrost</div>
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ff0000"></div>Booster</div>
       </div>
+      <!-- XMAS-TRAIN: the switch; xmasCheck() in the xmas script shows it between 1 December and 6 January -->
+      <button class="log-btn" id="xmas-btn" style="padding: 2px 8px; font-size: 9px; display: none;" onclick="toggleXmas()" aria-pressed="false" title="Santa mode (easter egg): snow in this chart, and the Polar Express 4960 with Santa, buffer tanks and SUZ-SWM40s rides along its bottom edge. Click again to send the train home.">🚂 Santa: off</button>
     </div>
-    <div class="chart-container"><canvas id="freqChart"></canvas></div>
+    <div class="chart-container"><canvas id="freqChart"></canvas><div id="xmas-snow" aria-hidden="true"></div></div>
+    <!-- XMAS-TRAIN: BEGIN the ride — Polar Express 4960 in lights; Santa stands in a
+         loaded boxcar of buffer tanks and throws kadoken, a second car carries SUZ-SWM40s -->
+    <div id="xmas-track" aria-hidden="true">
+      <div class="railhead"></div><div class="ties"></div>
+      <div id="xmas-train">
+        <svg viewBox="0 -66 600 162" width="600" height="162" fill="none" stroke-linecap="round">
+          <rect x="338" y="69" width="54" height="4" rx="2" fill="#39424f"/>
+          <rect x="178" y="69" width="18" height="4" rx="2" fill="#39424f"/>
+          <!-- gift car: wrapped presents rolling to the street -->
+          <rect x="342" y="64" width="44" height="7" rx="2" fill="#5a3a22" stroke="#3c2716" stroke-width="1.4"/>
+          <rect x="345" y="50" width="15" height="14" rx="1.5" fill="#c22b2b" stroke="#7a1414" stroke-width="1.2"/>
+          <path d="M352.5 50 v14 M345 57 h15" stroke="#ffd257" stroke-width="2"/>
+          <rect x="362" y="54" width="12" height="10" rx="1.5" fill="#1f7a3d" stroke="#14532a" stroke-width="1.2"/>
+          <path d="M368 54 v10 M362 59 h12" stroke="#f2f4f6" stroke-width="1.6"/>
+          <rect x="361" y="44.5" width="9" height="9" rx="1.5" fill="#ffd257" stroke="#8a6a25" stroke-width="1"/>
+          <path d="M365.5 44.5 v9" stroke="#c22b2b" stroke-width="1.6"/>
+          <g class="whl"><circle cx="352" cy="81" r="6" fill="#0d1117" stroke="#ff4040" stroke-width="2"/><path d="M352 75.5 v11 M346.5 81 h11" stroke="#55637a" stroke-width="1.2"/><circle cx="352" cy="81" r="1.6" fill="#ff4040"/></g>
+          <g class="whl"><circle cx="376" cy="81" r="6" fill="#0d1117" stroke="#3ce068" stroke-width="2"/><path d="M376 75.5 v11 M370.5 81 h11" stroke="#55637a" stroke-width="1.2"/><circle cx="376" cy="81" r="1.6" fill="#3ce068"/></g>
+          <!-- flat B: SUZ-SWM40s, three deep, in a lit boxcar -->
+          <rect x="44" y="66" width="134" height="8" rx="2" fill="#5a3a22" stroke="#3c2716" stroke-width="1.4"/>
+          <g transform="translate(24 9)">
+            <rect x="22" y="23.5" width="34" height="33" rx="2.6" fill="#f4f6f8" stroke="#8d99a6" stroke-width="1.6"/>
+            <circle cx="34" cy="40" r="9.4" fill="#2a3038"/>
+            <path d="M34 30.6 v18.8 M25.1 37.1 l17.8 5.8 M27.5 47.6 l13 -17.2 M40.5 47.6 l-13 -17.2 M42.9 37.1 l-17.8 5.8" stroke="#6f7c88" stroke-width=".8" opacity=".85"/>
+            <circle cx="34" cy="40" r="9.8" fill="none" stroke="#8d99a6" stroke-width="1.5"/>
+            <rect x="43" y="27" width="11.4" height="10" rx="1.2" fill="#3b444f"/>
+            <path d="M44.2 32.2 l1.1 -1.9 1.1 1.9z M46.6 32.2 l1.1 -1.9 1.1 1.9z M45.4 34.4 l1.1 -1.9 1.1 1.9z" fill="#e03b3b"/>
+            <rect x="20.6" y="21" width="36.8" height="5" rx="1.8" fill="#e8ecf0" stroke="#8d99a6" stroke-width="1.4"/>
+          </g>
+          <g transform="translate(78 -13) scale(1.4)">
+            <rect x="26" y="55.5" width="6" height="3.6" rx="1" fill="#b3bdc7"/>
+            <rect x="47" y="55.5" width="6" height="3.6" rx="1" fill="#b3bdc7"/>
+            <path d="M56 30 h2.6 v10 H56z M56 42 h3 v9 h-3z" fill="#eef1f4" stroke="#8d99a6" stroke-width="1.2"/>
+            <rect x="22" y="23.5" width="34" height="33" rx="2.6" fill="#f4f6f8" stroke="#8d99a6" stroke-width="1.6"/>
+            <circle cx="34" cy="40" r="9.4" fill="#2a3038"/>
+            <path d="M34 30.6 v18.8 M25.1 37.1 l17.8 5.8 M27.5 47.6 l13 -17.2 M40.5 47.6 l-13 -17.2 M42.9 37.1 l-17.8 5.8" stroke="#6f7c88" stroke-width=".8" opacity=".85"/>
+            <circle cx="34" cy="40" r="9.8" fill="none" stroke="#8d99a6" stroke-width="1.5"/>
+            <rect x="43" y="27" width="11.4" height="10" rx="1.2" fill="#3b444f"/>
+            <path d="M44.2 32.2 l1.1 -1.9 1.1 1.9z M46.6 32.2 l1.1 -1.9 1.1 1.9z M45.4 34.4 l1.1 -1.9 1.1 1.9z" fill="#e03b3b"/>
+            <path d="M44.5 40 v12.5 M47.6 40 v12.5 M50.7 40 v12.5" stroke="#c6ced6" stroke-width="1.8"/>
+            <rect x="20.6" y="21" width="36.8" height="5" rx="1.8" fill="#e8ecf0" stroke="#8d99a6" stroke-width="1.4"/>
+            <path d="M56 45 h5 M56 49 h5" stroke="#c98a4b" stroke-width="2.8"/>
+          </g>
+          <g transform="translate(52 -1) scale(.8)">
+            <rect x="22" y="23.5" width="34" height="33" rx="2.6" fill="#f4f6f8" stroke="#8d99a6" stroke-width="1.6"/>
+            <circle cx="34" cy="40" r="9.4" fill="#2a3038"/>
+            <circle cx="34" cy="40" r="9.8" fill="none" stroke="#8d99a6" stroke-width="1.5"/>
+            <rect x="43" y="27" width="11.4" height="10" rx="1.2" fill="#3b444f"/>
+            <rect x="20.6" y="21" width="36.8" height="5" rx="1.8" fill="#e8ecf0" stroke="#8d99a6" stroke-width="1.4"/>
+          </g>
+          <!-- the box wall in front, with warm bulbs along its top rail -->
+          <rect x="44" y="48" width="134" height="18" rx="2" fill="#4a2f1c" stroke="#3c2716" stroke-width="1.4"/>
+          <path d="M70 48 v18 M110 48 v18 M148 48 v18" stroke="#3c2716" stroke-width="1.2" opacity=".7"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2" d="M46 49.5 H176"/>
+          <!-- pine garland with baubles along the car's box wall -->
+          <path d="M46 51 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0" stroke="#1f7a3d" stroke-width="3.4"/>
+          <path d="M46 51 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0" stroke="#2ea043" stroke-width="1.4" stroke-dasharray="1 3.2"/>
+          <circle cx="57" cy="55.5" r="2.3" fill="#e03b3b"/><circle cx="101" cy="55.5" r="2.3" fill="#ffd257"/><circle cx="145" cy="55.5" r="2.3" fill="#3ce068"/>
+          <ellipse class="ls glow" stroke="#3ce068" stroke-width="2.4" cx="125" cy="42" rx="10" ry="10"/>
+          <ellipse class="ls" stroke="#ff4040" stroke-width="2.4" cx="125" cy="42" rx="10" ry="10" style="stroke-dasharray:.1 8"/>
+          <g class="whl"><circle cx="64" cy="80" r="8" fill="#0d1117" stroke="#3ce068" stroke-width="2.4"/><path d="M64 72 v16 M56 80 h16 M58.3 74.3 l11.4 11.4 M69.7 74.3 l-11.4 11.4" stroke="#55637a" stroke-width="1.4"/><circle cx="64" cy="80" r="2.2" fill="#3ce068"/></g>
+          <g class="whl"><circle cx="158" cy="80" r="8" fill="#0d1117" stroke="#ff4040" stroke-width="2.4"/><path d="M158 72 v16 M150 80 h16 M152.3 74.3 l11.4 11.4 M163.7 74.3 l-11.4 11.4" stroke="#55637a" stroke-width="1.4"/><circle cx="158" cy="80" r="2.2" fill="#ff4040"/></g>
+          <!-- flat A: a boxcar packed with buffer tanks, Santa stands among them -->
+          <rect x="196" y="66" width="142" height="8" rx="2" fill="#5a3a22" stroke="#3c2716" stroke-width="1.4"/>
+          <g transform="translate(262 49)">
+            <rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="1.8"/>
+            <path d="M-11 -3 h22" stroke="#b02020" stroke-width="4.4"/>
+            <path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.2"/>
+            <path d="M-3.5 -16 v-5 h7 v5" stroke="#c98a4b" stroke-width="3"/>
+            <circle cx="0" cy="-9" r="3" fill="#f7f7f7" stroke="#9fabb8" stroke-width="1.4"/>
+          </g>
+          <g transform="translate(300 49)">
+            <rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="1.8"/>
+            <path d="M-11 -3 h22" stroke="#b02020" stroke-width="4.4"/>
+            <path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.2"/>
+            <path d="M-3.5 -16 v-5 h7 v5" stroke="#c98a4b" stroke-width="3"/>
+            <circle cx="0" cy="-9" r="3" fill="#f7f7f7" stroke="#9fabb8" stroke-width="1.4"/>
+          </g>
+          <g transform="translate(330 49)">
+            <rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="1.8"/>
+            <path d="M-11 -3 h22" stroke="#b02020" stroke-width="4.4"/>
+            <path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.2"/>
+            <path d="M-3.5 -16 v-5 h7 v5" stroke="#c98a4b" stroke-width="3"/>
+            <circle cx="0" cy="-9" r="3" fill="#f7f7f7" stroke="#9fabb8" stroke-width="1.4"/>
+          </g>
+          <!-- the second layer, lying on its side: a properly full load -->
+          <g transform="translate(285 24) rotate(90) scale(.8)">
+            <rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="2.2"/>
+            <path d="M-11 -3 h22" stroke="#b02020" stroke-width="5.5"/>
+            <path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.8"/>
+          </g>
+          <g transform="translate(322 24) rotate(90) scale(.8)">
+            <rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="2.2"/>
+            <path d="M-11 -3 h22" stroke="#b02020" stroke-width="5.5"/>
+            <path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.8"/>
+          </g>
+          <!-- the box wall in front -->
+          <rect x="196" y="48" width="142" height="18" rx="2" fill="#4a2f1c" stroke="#3c2716" stroke-width="1.4"/>
+          <path d="M262 48 v18 M300 48 v18" stroke="#3c2716" stroke-width="1.2" opacity=".7"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2" d="M198 49.5 H336"/>
+          <path d="M198 51 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0" stroke="#1f7a3d" stroke-width="3.4"/>
+          <path d="M198 51 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0 q11 5.5 22 0" stroke="#2ea043" stroke-width="1.4" stroke-dasharray="1 3.2"/>
+          <circle cx="209" cy="55.5" r="2.3" fill="#ffd257"/><circle cx="253" cy="55.5" r="2.3" fill="#e03b3b"/><circle cx="297" cy="55.5" r="2.3" fill="#3ce068"/>
+          <path class="ls glow" stroke="#3ce068" stroke-width="2.2" d="M246 26 q16 -8 32 -1"/>
+          <!-- Santa: standing in the load, big — the boss of the train. 1.6x about
+               his feet at (211.5, 66); the mitten at x 185 y 16 is the throw point. -->
+          <g id="xsanta" transform="translate(211.5 66) scale(1.6) translate(-211.5 -66)">
+            <rect x="206" y="56" width="6" height="10" rx="2" fill="#1a1a1a"/>
+            <rect x="214" y="56" width="6" height="10" rx="2" fill="#1a1a1a"/>
+            <rect x="203" y="40" width="18" height="18" rx="5" fill="#d22b2b" stroke="#9c1f1f" stroke-width="1.2"/>
+            <path d="M203 52 h18" stroke="#1a1a1a" stroke-width="3.4"/>
+            <rect x="209.5" y="49.6" width="5" height="4.8" rx="1" fill="#ffd257"/>
+            <path d="M212 53 v5" stroke="#f2f4f6" stroke-width="2.4"/>
+            <path d="M219 46 l6 7" stroke="#d22b2b" stroke-width="3.6"/>
+            <circle cx="226" cy="54.5" r="2.2" fill="#ffffff"/>
+            <g class="xarm"><path d="M206 44 l-9 -8" stroke="#d22b2b" stroke-width="3.6"/><circle cx="195" cy="34.5" r="2.4" fill="#ffffff"/><path d="M194.6 36.5 v-8.5 a3.4 3.4 0 0 1 6.8 0 v1.8" stroke="#ffffff" stroke-width="3"/><path d="M194.6 36.5 v-8.5 a3.4 3.4 0 0 1 6.8 0 v1.8" stroke="#e03b3b" stroke-width="3" stroke-dasharray="2 2.4"/></g>
+            <circle cx="211.5" cy="34" r="5.5" fill="#f4c9a3"/>
+            <path d="M206.4 35.4 a5.6 5.6 0 0 0 10.2 .6 z" fill="#f2f4f6"/>
+            <circle cx="209.6" cy="33" r=".8" fill="#33241c"/>
+            <circle cx="213.6" cy="33" r=".8" fill="#33241c"/>
+            <path d="M206 30.5 h11.5" stroke="#ffffff" stroke-width="2.6"/>
+            <path d="M206.5 30.5 a6.4 6.4 0 0 1 11.6 -1.4 z" fill="#d22b2b"/>
+            <circle cx="219" cy="28.6" r="2.3" fill="#ffffff"/>
+          </g>
+          <g class="whl"><circle cx="216" cy="80" r="8" fill="#0d1117" stroke="#ffd257" stroke-width="2.4"/><path d="M216 72 v16 M208 80 h16 M210.3 74.3 l11.4 11.4 M221.7 74.3 l-11.4 11.4" stroke="#55637a" stroke-width="1.4"/><circle cx="216" cy="80" r="2.2" fill="#ffd257"/></g>
+          <g class="whl"><circle cx="318" cy="80" r="8" fill="#0d1117" stroke="#3ce068" stroke-width="2.4"/><path d="M318 72 v16 M310 80 h16 M312.3 74.3 l11.4 11.4 M323.7 74.3 l-11.4 11.4" stroke="#55637a" stroke-width="1.4"/><circle cx="318" cy="80" r="2.2" fill="#3ce068"/></g>
+          <!-- the locomotive: 4960, the Grand Canyon Polar Express, all dressed in lights -->
+          <path d="M528 64 L547 88 L528 88 Z" fill="#20242c" stroke="#0e141d" stroke-width="1.4"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2" d="M530 68 L544 86 M533 66 L545 82 M536 65 L546 78"/>
+          <rect x="424" y="64" width="118" height="6" rx="2" fill="#2b3442"/>
+          <path class="ls glow" stroke="#3ce068" stroke-width="2" d="M426 65.5 H540"/>
+          <rect x="436" y="34" width="94" height="30" rx="10" fill="#161b22" stroke="#0e141d" stroke-width="1.6"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2.2" d="M446 35 h84 a9 9 0 0 1 9 9 v14 a9 9 0 0 1 -9 9 h-84 a9 9 0 0 1 -9 -9 v-14 a9 9 0 0 1 9 -9"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2" d="M446 44 q16 10 32 0 q16 10 32 0 q16 10 20 2"/>
+          <path d="M442 33 q40 -7 82 -1" stroke="#eef6ff" stroke-width="3.4" opacity=".9"/>
+          <ellipse cx="458" cy="31" rx="9" ry="7" fill="#141c26" stroke="#0e141d" stroke-width="1.2"/>
+          <ellipse class="ls glow" stroke="#3ce068" stroke-width="2.2" cx="458" cy="31" rx="9" ry="7"/>
+          <ellipse cx="481" cy="33" rx="6" ry="5" fill="#141c26" stroke="#0e141d" stroke-width="1"/>
+          <ellipse class="ls glow" stroke="#3ce068" stroke-width="2" cx="481" cy="33" rx="6" ry="5"/>
+          <path d="M470 20 q4 -5 9 -2" stroke="#7a6a3a" stroke-width="1.6"/>
+          <path d="M476 19 l4 1 2 4 -5 1 z" fill="#d9a441" stroke="#8a6a25" stroke-width="1"/>
+          <rect x="492" y="18" width="14" height="18" rx="2" fill="#141014" stroke="#0e141d" stroke-width="1.4"/>
+          <path class="ls glow" stroke="#ff4040" stroke-width="2.4" d="M494 22 h10 M494 27 h10 M494 32 h10"/>
+          <rect x="488" y="13" width="22" height="7" rx="2.5" fill="#141a24" stroke="#0e141d" stroke-width="1.4"/>
+          <g class="puff" style="--pdur:3.4s; animation-delay:-.4s; --pdx:-18px; --pdx2:-44px"><circle cx="499" cy="9" r="5.6" fill="#ffffff"/></g>
+          <g class="puff" style="--pdur:3.9s; animation-delay:-1.5s; --pdx:-26px; --pdx2:-58px"><circle cx="499" cy="9" r="6.2" fill="#ffffff"/></g>
+          <g class="puff" style="--pdur:3.1s; animation-delay:-2.3s; --pdx:-14px; --pdx2:-38px"><circle cx="499" cy="9" r="5" fill="#ffffff"/></g>
+          <g class="puff" style="--pdur:4.3s; animation-delay:-3.2s; --pdx:-30px; --pdx2:-66px"><circle cx="499" cy="9" r="6.6" fill="#ffffff"/></g>
+          <!-- number board on the smokebox -->
+          <rect x="497" y="40" width="25" height="10" rx="2" fill="#b02020" stroke="#7a1414" stroke-width="1.2"/>
+          <text x="509.5" y="48" font-size="8" font-family="monospace" text-anchor="middle" fill="#fff6e8">4960</text>
+          <!-- the wreath on the smokebox door -->
+          <ellipse class="ls glow" stroke="#3ce068" stroke-width="3" cx="532" cy="50" rx="5.5" ry="12"/>
+          <ellipse class="ls" stroke="#ff4040" stroke-width="3" cx="532" cy="50" rx="5.5" ry="12" style="stroke-dasharray:.1 8.5"/>
+          <path d="M529 61 l3 2 3 -2 -1.6 4 -2.8 0 z" fill="#d22b2b"/>
+          <!-- cab with warm bulbs; the fireman's window glows, Santa rides in the load -->
+          <rect x="386" y="18" width="58" height="8" rx="3" fill="#3a1113" stroke="#0e141d" stroke-width="1.4"/>
+          <path d="M388 18 q26 -6 54 0" stroke="#eef6ff" stroke-width="3.4" opacity=".9"/>
+          <!-- star on the cab roof -->
+          <path class="glow" d="M415 6 l1.4 3.1 3.4.4 -2.5 2.3.7 3.4 -3 -1.7 -3 1.7.7 -3.4 -2.5 -2.3 3.4 -.4 z" fill="#ffd257"/>
+          <rect x="392" y="24" width="44" height="42" rx="4" fill="#1c1214" stroke="#0e141d" stroke-width="1.6"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2.2" d="M394 26 h40 v38 h-40 z"/>
+          <rect x="400" y="30" width="26" height="20" rx="3" fill="#a8d8f0" stroke="#3ce068" stroke-width="2"/>
+          <path class="ls glow" stroke="#ffd257" stroke-width="2" d="M403 34 h20 v12 h-20 z"/>
+          <!-- holly under the fireman's window -->
+          <g transform="translate(413 57)">
+            <ellipse cx="-4" cy="0" rx="4.6" ry="2.1" fill="#2ea043" transform="rotate(-24)"/>
+            <ellipse cx="4" cy="0" rx="4.6" ry="2.1" fill="#1f7a3d" transform="rotate(24)"/>
+            <circle cx="0" cy="-1.6" r="1.5" fill="#e03b3b"/><circle cx="-2.2" cy="-.4" r="1.2" fill="#c22b2b"/><circle cx="2.2" cy="-.4" r="1.2" fill="#c22b2b"/>
+          </g>
+          <rect x="524" y="36" width="9" height="11" rx="2" fill="#ffd75e" stroke="#0e141d" stroke-width="1.2"/>
+          <!-- headlight aimed down onto the track: a cone from the lamp and a
+             pulsing pool of light on the rails ahead of the cow catcher -->
+          <g class="glow">
+            <!-- the beam throws a long shallow cone down the track, its pool
+               far ahead of the loco, a faint spill only near the lamp -->
+            <path d="M531 40 L614 74 L632 84 L629 92 L535 48 Z" fill="#ffe066" fill-opacity=".4"/>
+            <ellipse cx="604" cy="86" rx="30" ry="5.5" fill="#ffe066" fill-opacity=".5"/>
+            <ellipse cx="560" cy="90" rx="16" ry="3.4" fill="#ffe066" fill-opacity=".22"/>
+          </g>
+          <!-- light-ring wheels: warm, red and green, like the photo -->
+          <g class="whl"><circle cx="410" cy="78" r="10" fill="#0d1117" stroke="#ffd257" stroke-width="2.6"/><path d="M410 69 v18 M401 78 h18 M403.3 71.3 l13.4 13.4 M416.7 71.3 l-13.4 13.4" stroke="#55637a" stroke-width="1.4"/><circle cx="410" cy="78" r="2.4" fill="#ffd257"/></g>
+          <g class="whl"><circle cx="458" cy="77" r="11" fill="#0d1117" stroke="#ff4040" stroke-width="2.6"/><path d="M458 68 v18 M449 77 h18 M451.2 70.2 l13.6 13.6 M464.8 70.2 l-13.6 13.6" stroke="#55637a" stroke-width="1.4"/><circle cx="458" cy="77" r="2.4" fill="#ff4040"/></g>
+          <g class="whl"><circle cx="502" cy="77" r="11" fill="#0d1117" stroke="#3ce068" stroke-width="2.6"/><path d="M502 68 v18 M493 77 h18 M495.2 70.2 l13.6 13.6 M508.8 70.2 l-13.6 13.6" stroke="#55637a" stroke-width="1.4"/><circle cx="502" cy="77" r="2.4" fill="#3ce068"/></g>
+          <rect x="458" y="75.5" width="44" height="3" rx="1.5" fill="#55637a" opacity=".85"/>
+          <!-- the greeting: shown while Santa himself is on screen (xmasFrame) -->
+          <g id="xbubble" opacity="0" transform="translate(10 0)">
+            <path d="M122 -52 h180 a5 5 0 0 1 5 5 v20 a5 5 0 0 1 -5 5 h-70 l-9 16 -3 -16 h-98 a5 5 0 0 1 -5 -5 v-20 a5 5 0 0 1 5 -5 z"
+                  fill="#fff8ea" stroke="#c9a227" stroke-width="1.6"/>
+            <text x="214.5" y="-33" text-anchor="middle" textLength="150" lengthAdjust="spacingAndGlyphs" font-size="15" font-family="monospace" font-weight="800" fill="#b02020">HAPPY HOLIDAYS!</text>
+          </g>
+          <g id="xfly"></g>
+        </svg>
+      </div>
+      <!-- XMAS-TRAIN: the elf Santa hurls out at the start of every lap — it runs
+           the whole way behind the train, shouting WAIT! -->
+      <div id="xmas-elf">
+        <div class="elfhop">
+          <div class="elfbub">WAIT!</div>
+          <svg viewBox="0 0 26 32" width="26" height="32" stroke-linecap="round">
+            <g class="elfleg b"><path d="M13 20 l3.2 8" stroke="#0f3d1f" stroke-width="3"/><ellipse cx="17.8" cy="28.9" rx="2.3" ry="1.5" fill="#ffd257"/></g>
+            <g class="elfleg f"><path d="M13 20 l-3.2 8" stroke="#14532a" stroke-width="3"/><ellipse cx="10.2" cy="28.9" rx="2.3" ry="1.5" fill="#ffd257"/></g>
+            <path d="M10.5 14 L6.8 18" stroke="#1f7a3d" stroke-width="2.4"/>
+            <circle cx="6.4" cy="18.6" r="1.4" fill="#ffffff"/>
+            <rect x="9.4" y="12" width="8.6" height="9.5" rx="3.2" fill="#1f7a3d"/>
+            <path d="M9.4 19 h8.6" stroke="#b02020" stroke-width="2.2"/>
+            <g class="elfarm"><path d="M16 14.5 L19.6 11" stroke="#1f7a3d" stroke-width="2.4"/><circle cx="20" cy="10.4" r="1.4" fill="#ffffff"/></g>
+            <circle cx="17.3" cy="9.2" r="1.1" fill="#f4c9a3"/>
+            <circle cx="13" cy="9.6" r="4.3" fill="#f4c9a3"/>
+            <circle cx="11.6" cy="9" r=".6" fill="#33241c"/>
+            <circle cx="14.4" cy="9" r=".6" fill="#33241c"/>
+            <ellipse cx="13" cy="11.6" rx="1.1" ry="1.4" fill="#7a2e1f"/>
+            <path d="M9.2 8.4 Q11.6 1.2 14.8 1.4 Q17.8 1.8 16.2 4.6 Q14.4 7 13.4 8.4 Z" fill="#d22b2b"/>
+            <circle cx="16.4" cy="2.8" r="1.8" fill="#ffffff"/>
+            <rect x="8.2" y="7.2" width="10.6" height="2.6" rx="1.3" fill="#ffffff"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <!-- XMAS-TRAIN: END the ride -->
   </div>
 
   <div class="chart-card full-width">
@@ -543,7 +867,7 @@ header {
   </div>
 
   <div class="ctrl-card">
-    <div class="section-title">Performance</div>
+    <div class="section-title">Performance<span id="perf-day" style="font-weight:400; color:var(--text3); font-size:11px; margin-left:8px;"></span></div>
     
     <div class="ctrl-row" style="padding: 10px 0;">
       <div style="display:flex; align-items:center; gap:12px; width:100%">
@@ -1055,6 +1379,53 @@ header {
     </div>
   </div>
 
+  <div class="ctrl-card" id="card-oil-return">
+    <div class="section-title" onclick="toggleCard('card-oil-return')">Oil Return Boost <span class="collapse-icon">▼</span></div>
+    <div class="ctrl-card-body">
+      <div id="oil-return-settings">
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Enable<span class="tip-icon">?</span><span class="tip-box">After the compressor has heated for many hours at low speed, oil migrates out of it and into the circuit. When triggered, the heating flow target is briefly lifted so the compressor steps up and carries the oil back — the manufacturer's "oil return" routine, implemented as a flow-target floor. Only acts while heating with Auto-Adaptive active, and never above the zone's maximum flow temperature. Min interval between boosts is fixed at 12 h.</span></span>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="sw-oil-return" onchange="sendSwitch('oil_return_enabled', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Low Speed Threshold<span class="tip-icon">?</span><span class="tip-box">Compressor frequency (Hz) below which running counts toward the low-speed accumulator. Any run at or above it resets the count.</span></span>
+        <div class="stepper"><button class="step-btn" onclick="step('oil-freq', -1)">−</button><input type="number" class="step-input" id="oil-freq-val" onchange="manualInput('oil-freq', this.value)"><button class="step-btn" onclick="step('oil-freq', +1)">+</button></div>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Low Speed Hours<span class="tip-icon">?</span><span class="tip-box">How many cumulative hours at low speed (compressor running, heating) trigger the boost. Reset by a compressor stop longer than 10 minutes — the restart ramp already returns oil.</span></span>
+        <div class="stepper"><button class="step-btn" onclick="step('oil-hours', -1)">−</button><input type="number" class="step-input" id="oil-hours-val" onchange="manualInput('oil-hours', this.value)"><button class="step-btn" onclick="step('oil-hours', +1)">+</button></div>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Boost Duration<span class="tip-icon">?</span><span class="tip-box">How long the flow-target floor stays active once triggered. Manufacturer oil-return routines run about 5 minutes; a bit longer covers slow hydraulic response.</span></span>
+        <div class="stepper"><button class="step-btn" onclick="step('oil-dur', -1)">−</button><input type="number" class="step-input" id="oil-dur-val" onchange="manualInput('oil-dur', this.value)"><button class="step-btn" onclick="step('oil-dur', +1)">+</button></div>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Flow Target Bump<span class="tip-icon">?</span><span class="tip-box">The flow-temperature target is floored at (current target + this bump) during the boost, capped by the zone maximum flow temperature.</span></span>
+        <div class="stepper"><button class="step-btn" onclick="step('oil-delta', -0.5)">−</button><input type="number" class="step-input" id="oil-delta-val" onchange="manualInput('oil-delta', this.value)"><button class="step-btn" onclick="step('oil-delta', +0.5)">+</button></div>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Min Interval<span class="tip-icon">?</span><span class="tip-box">Fixed minimum gap between two boosts — not editable by design.</span></span>
+        <span class="ctrl-value" style="font-weight:600; font-family:var(--mono);">12 h</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label param-label">Status</span>
+        <span class="ctrl-value" id="oil-status-value" style="font-weight:600; font-family:var(--mono);">—</span>
+      </div>
+      <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
+        <span class="ctrl-label param-label">Low-Speed Runtime<span class="tip-icon">?</span><span class="tip-box">Current low-speed accumulator; resets after a boost, a fast-enough run, or a compressor stop longer than 10 minutes.</span></span>
+        <span class="ctrl-value" id="oil-acc-value" style="font-weight:600; font-family:var(--mono);">—</span>
+      </div>
+      <div class="ctrl-row" id="oil-monobloc-note" style="display:none; border-bottom:none;">
+        <span class="ctrl-label">Monobloc unit detected (dip switch SW1-7 ON) — the heat pump manages oil return internally. This boost only applies to split units.</span>
+      </div>
+      <button class="send-btn" onclick="sendOil(this)" style="margin-bottom: 0; margin-top: 24px;">Apply Oil Return Settings</button>
+      </div>
+    </div>
+  </div>
+
   <div class="ctrl-card" id="card-energy">
     <div class="section-title" onclick="toggleCard('card-energy')">Energy <span class="collapse-icon">▼</span></div>
     <div class="ctrl-card-body">
@@ -1090,7 +1461,7 @@ header {
         <span style="color: var(--text3);">Zone 1</span><span>Sensor <span id="ow-sum-z1">—</span> · Feed <span id="ow-sum-z1f">—</span> · Return <span id="ow-sum-z1r">—</span></span>
         <span style="color: var(--text3);">Zone 2</span><span>Sensor <span id="ow-sum-z2">—</span> · Feed <span id="ow-sum-z2f">—</span> · Return <span id="ow-sum-z2r">—</span></span>
       </div>
-      <div class="ctrl-row" style="margin-top: 12px;"><span class="ctrl-label param-label">Use DS18x20 Probes for Calculations<span class="tip-icon">?</span><span class="tip-box">When off, every probe reads as absent: the Auto-Adaptive output-power estimate and the zone feed and return temperatures fall back to the heat pump's own thermistors.</span></span><label class="toggle-wrap"><input type="checkbox" id="sw-ow" onchange="sendSwitch('ow_enable', this.checked)"><span class="toggle-slider"></span></label></div>
+      <div class="ctrl-row" style="margin-top: 12px;"><span class="ctrl-label param-label">Use DS18x20 Probes for Calculations<span class="tip-icon">?</span><span class="tip-box">When off, the probes keep measuring and stay visible on this page and in Home Assistant - they simply do not drive anything: the Auto-Adaptive output-power estimate and the zone feed and return temperatures fall back to the heat pump's own thermistors.</span></span><label class="toggle-wrap"><input type="checkbox" id="sw-ow" onchange="sendSwitch('ow_enable', this.checked)"><span class="toggle-slider"></span></label></div>
 
       <div id="ow-grid">
       <div class="sub-card" id="sub-ow-0" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
@@ -1352,20 +1723,6 @@ header {
      </div>
    </div>
 
-   <div class="ctrl-card" id="sys-data-backup">
-     <div class="section-title" onclick="toggleCard('sys-data-backup')">Data Backup <span class="collapse-icon">▼</span></div>
-     <div class="ctrl-card-body">
-       <div id="data-backup-status" style="font-size:10px; font-family:var(--mono); color:var(--text3); margin-bottom:8px;"></div>
-       <div style="color: var(--text3); font-size: 11px; margin-bottom: 12px; line-height: 1.5;">
-         Export the device's hourly history archive and the learned physics values as files - for backup, or as migration input for the ODIN box.
-       </div>
-       <div class="log-controls">
-          <button class="log-btn" style="border-color: var(--accent); color: var(--accent);" onclick="backupData('hourly', this)">Backup History</button>
-          <button class="log-btn" style="border-color: var(--accent); color: var(--accent);" onclick="backupData('physics', this)">Backup Physics</button>
-       </div>
-     </div>
-   </div>
-
   </div><!-- /sys-grid -->
 
    <div class="ctrl-card" id="sys-firmware">
@@ -1470,6 +1827,13 @@ const CONTROLS = [
   { type:'select', key:'heating_system_type', el:'sel-hst' },
   { type:'select', key:'room_temp_source_z1', el:'sel-z1src' },
   { type:'select', key:'room_temp_source_z2', el:'sel-z2src' },
+
+  // ── Oil return boost ──
+  { type:'switch', key:'oil_return_enabled', el:'sw-oil-return' },
+  { type:'number', pkey:'oil-freq',  key:'oil_return_low_freq',     el:'oil-freq-val',  min:10, max:60, step:1 },
+  { type:'number', pkey:'oil-hours', key:'oil_return_low_hours',    el:'oil-hours-val', min:1,  max:48, step:1 },
+  { type:'number', pkey:'oil-dur',   key:'oil_return_duration_min', el:'oil-dur-val',   min:2,  max:20, step:1 },
+  { type:'number', pkey:'oil-delta', key:'oil_return_flow_delta_k', el:'oil-delta-val', min:1,  max:15, step:0.5 },
 
   // ── Energy ──
   { type:'number', pkey:'energy-fb', key:'solver_kwh_meter_feedback', el:'energy-fb-val', min:0, max:9999, step:0.1 },
@@ -2323,21 +2687,47 @@ function setMonitorMode(mode) {
     } else {
         btnLive.classList.remove('active'); btnHist.classList.add('active');
         calCont.style.display = 'flex';
+        perfCards(null);  // live numbers must not linger in calendar mode
         const dateInput = document.getElementById('monitor-hist-date');
         if (!dateInput.value) dateInput.value = new Date(pumpNowMs()).toISOString().slice(0, 10);
         onMonitorDateChanged();
     }
 }
 
+function perfCards(r, dayLabel) {
+    const f = v => v == null ? '\u2013' : v.toFixed(2);
+    const cop = (a, b) => a > 0.05 ? (b / a).toFixed(2) + ' COP' : '\u2013 COP';
+    setText('perf-h-in',  f(r && r.hc));
+    setText('perf-h-out', f(r && r.hp));
+    setText('perf-h-cop', r ? cop(r.hc, r.hp) : '\u2013 COP');
+    setText('perf-c-in',  f(r && r.cc));
+    setText('perf-c-out', f(r && r.cp));
+    setText('perf-c-cop', r ? cop(r.cc, r.cp) : '\u2013 COP');
+    setText('perf-d-in',  f(r && r.dc));
+    setText('perf-d-out', f(r && r.dp));
+    setText('perf-d-cop', r ? cop(r.dc, r.dp) : '\u2013 COP');
+    setText('perf-day', dayLabel || '');
+}
+
+async function renderDailyPerf(dateVal) {
+    // Calendar mode reads only the chosen day's own LFS record — no fallback.
+    // A day without a record shows empty cards, never another day's numbers.
+    try {
+        const rs = await (await fetch('/dashboard/daily')).json();
+        const r = rs.find(x => x.d === dateVal);
+        perfCards(r || null, r ? dateVal : '');
+    } catch (e) { perfCards(null); }
+}
+
 async function onMonitorDateChanged() {
     if (monitorMode !== 'history') return;
     const dateVal = document.getElementById('monitor-hist-date').value;
-    const rangeDays = parseInt(document.getElementById('monitor-hist-range').value) || 1;
     if (!dateVal) return;
+    renderDailyPerf(dateVal);
 
     const startDate = new Date(dateVal + 'T00:00:00Z');
     const fromTs = Math.floor(startDate.getTime() / 1000);
-    const toTs = fromTs + (rangeDays * 24 * 60 * 60);
+    const toTs = fromTs + 24 * 60 * 60;  // calendar view is strictly per day
     
     monitorCharts().forEach(c => {
         if (c) { 
@@ -2699,17 +3089,22 @@ function render(d) {
     if (tipLsp) tipLsp.textContent = `How high the compressor heats during a run; the booster element only covers the part above it. Now: ${dhwSp} → ${legSp} °C on the compressor. Set as high as the heat pump tolerates.`;
   }
 
-  setText('perf-h-in',  fmt2(d.heating_consumed));
-  setText('perf-h-out', fmt2(d.heating_produced));
-  setText('perf-h-cop', fmt2(d.heating_cop) + ' COP');
+  // The Heating/Cooling/DHW cards are live-state only: in history/calendar
+  // mode renderDailyPerf() fills them from the stored day record instead.
+  if (monitorMode === 'live') {
+    setText('perf-h-in',  fmt2(d.heating_consumed));
+    setText('perf-h-out', fmt2(d.heating_produced));
+    setText('perf-h-cop', fmt2(d.heating_cop) + ' COP');
 
-  setText('perf-c-in',  fmt2(d.cooling_consumed));
-  setText('perf-c-out', fmt2(d.cooling_produced));
-  setText('perf-c-cop', fmt2(d.cooling_cop) + ' COP');
+    setText('perf-c-in',  fmt2(d.cooling_consumed));
+    setText('perf-c-out', fmt2(d.cooling_produced));
+    setText('perf-c-cop', fmt2(d.cooling_cop) + ' COP');
 
-  setText('perf-d-in',  fmt2(d.dhw_consumed));
-  setText('perf-d-out', fmt2(d.dhw_delivered)); 
-  setText('perf-d-cop', fmt2(d.dhw_cop) + ' COP');
+    setText('perf-d-in',  fmt2(d.dhw_consumed));
+    setText('perf-d-out', fmt2(d.dhw_delivered));
+    setText('perf-d-cop', fmt2(d.dhw_cop) + ' COP');
+    setText('perf-day', '');
+  }
 
   setText('z1-current', fmt1(d.z1_current_temp));
   seedPending('z1-sp', d.z1_setpoint);
@@ -2771,6 +3166,19 @@ function render(d) {
   seedPending('cool-min-z2', d.minimum_cooling_flow_z2);
 
   seedPending('min-on-time', d.min_compressor_on_time);
+
+  seedPending('oil-freq', d.oil_return_low_freq);
+  seedPending('oil-hours', d.oil_return_low_hours);
+  seedPending('oil-dur', d.oil_return_duration_min);
+  seedPending('oil-delta', d.oil_return_flow_delta_k);
+  setToggle('sw-oil-return', d.oil_return_enabled);
+  const oilMono = !!d.monobloc;
+  const oilBody = document.getElementById('oil-return-settings');
+  if (oilBody) oilBody.classList.toggle('disabled-box', oilMono);
+  const oilMonoNote = document.getElementById('oil-monobloc-note');
+  if (oilMonoNote) oilMonoNote.style.display = oilMono ? 'block' : 'none';
+  setText('oil-status-value', oilMono ? '—' : (d.oil_return_active ? 'Boosting' : (d.oil_return_enabled ? 'Armed' : 'Off')));
+  setText('oil-acc-value', (d.oil_return_low_speed_hours != null && !isNaN(d.oil_return_low_speed_hours)) ? fmt1(d.oil_return_low_speed_hours) + ' h' : '—');
 
   setToggle('sw-power-mode', d.power_mode);
   setToggle('sw-service-codes', d.service_codes_enabled);
@@ -3007,6 +3415,19 @@ async function sendEnergy(btn) {
   try {
     await apiPost({ key: 'solver_kwh_meter_feedback', value: pending['energy-fb'] });
     showToast('✓ Energy updated');
+  } catch(e) { showToast('✗ ' + e.message, true); }
+  btn.classList.remove('sending');
+}
+
+async function sendOil(btn) {
+  btn.classList.add('sending');
+  let c = 0;
+  try {
+    if (hasChanged('oil-freq'))  { await apiPost({ key: 'oil_return_low_freq',     value: pending['oil-freq'] }); c++; }
+    if (hasChanged('oil-hours')) { await apiPost({ key: 'oil_return_low_hours',    value: pending['oil-hours'] }); c++; }
+    if (hasChanged('oil-dur'))   { await apiPost({ key: 'oil_return_duration_min', value: pending['oil-dur'] }); c++; }
+    if (hasChanged('oil-delta')) { await apiPost({ key: 'oil_return_flow_delta_k', value: pending['oil-delta'] }); c++; }
+    showToast(c > 0 ? '✓ Oil return updated' : 'No changes');
   } catch(e) { showToast('✗ ' + e.message, true); }
   btn.classList.remove('sending');
 }
@@ -3419,29 +3840,6 @@ function downloadSettingsBackup() {
 
   showToast(`✓ Saved ${keyCount} settings to file`);
   setSettingsBackupStatus(`Last save: ${keyCount} settings, ${new Date().toLocaleTimeString()}`);
-}
-
-// ── Data Backup (history archive + physics values) ─────────────────────
-// Triggers an attachment download of the raw export endpoint. The browser
-// keeps the page (Content-Disposition: attachment), so the status is reset
-// on a short timer.
-function backupData(kind, btn) {
-  const isHourly = (kind === 'hourly');
-  const what = isHourly ? 'history archive' : 'physics values';
-  const status = document.getElementById('data-backup-status');
-  if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
-  if (status) {
-    status.textContent = 'Downloading ' + what + '...';
-    status.style.color = 'var(--warn)';
-  }
-  window.location.href = isHourly ? '/dashboard/export/hourly' : '/dashboard/export/physics';
-  setTimeout(() => {
-    if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
-    if (status) {
-      status.textContent = 'Download started: ' + what;
-      status.style.color = 'var(--text3)';
-    }
-  }, 2500);
 }
 
 function triggerRestoreSettings() {
@@ -3926,6 +4324,121 @@ function initSettingsDragAndDrop() {
   };
   document.head.appendChild(s);
 })();
+</script>
+
+<script>
+// XMAS-TRAIN: BEGIN easter egg JS
+function xmasSeason(d) { d = d || new Date(); var m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); }
+function xmasSnow() {
+  var layer = document.getElementById('xmas-snow');
+  if (!layer || layer.childElementCount) return;
+  for (var i = 0; i < 64; i++) {
+    var drop = document.createElement('span');
+    drop.className = 'drop';
+    drop.style.left = (Math.random() * 100).toFixed(2) + '%';
+    drop.style.animationDuration = (1.9 + Math.random() * 2.6).toFixed(2) + 's';
+    drop.style.animationDelay = (-Math.random() * 5).toFixed(2) + 's';
+    drop.style.setProperty('--drift', (-30 + Math.random() * 52).toFixed(1) + 'px');
+    var bit = document.createElement('i');
+    bit.className = 'bit';
+    bit.style.width = bit.style.height = (1.6 + Math.random() * 3.2).toFixed(1) + 'px';
+    bit.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+    bit.style.animationDuration = (0.7 + Math.random() * 1.5).toFixed(2) + 's';
+    bit.style.animationDelay = (-Math.random() * 2.2).toFixed(2) + 's';
+    bit.style.setProperty('--sway', (-16 + Math.random() * 32).toFixed(1) + 'px');
+    drop.appendChild(bit);
+    layer.appendChild(drop);
+  }
+}
+// The kadoken: full-size, fully recognisable — the same buffer tank and SUZ-SWM40
+// that stand in the load, hurled one at a time and removed after the flight.
+var xmasKind = 0;
+function xmasThrow() {
+  var host = document.getElementById('xfly');
+  if (!host) return;
+  var ns = 'http://www.w3.org/2000/svg';
+  var outer = document.createElementNS(ns, 'g');
+  outer.setAttribute('transform', 'translate(' + (183 + (Math.random() < 0.5 ? 0 : 6)) + ' ' + (14 + (Math.random() < 0.5 ? 0 : 4)) + ')');
+  var fx = document.createElementNS(ns, 'g'); fx.setAttribute('class', 'flyx');
+  var fy = document.createElementNS(ns, 'g'); fy.setAttribute('class', 'flyy');
+  var inner = document.createElementNS(ns, 'g');
+  inner.innerHTML = (xmasKind++ % 2)
+    ? '<g><rect x="0" y="0" width="34" height="33" rx="2.6" fill="#f4f6f8" stroke="#8d99a6" stroke-width="1.6"/>' +
+      '<circle cx="16" cy="17" r="9.4" fill="#2a3038"/>' +
+      '<path d="M16 7.6 v18.8 M7.1 14.1 l17.8 5.8 M9.5 24.6 l13 -17.2 M22.5 24.6 l-13 -17.2 M24.9 14.1 l-17.8 5.8" stroke="#6f7c88" stroke-width=".8" opacity=".85"/>' +
+      '<circle cx="16" cy="17" r="9.8" fill="none" stroke="#8d99a6" stroke-width="1.5"/>' +
+      '<rect x="24" y="3" width="11.4" height="10" rx="1.2" fill="#3b444f"/>' +
+      '<path d="M25.2 8.2 l1.1 -1.9 1.1 1.9z M27.6 8.2 l1.1 -1.9 1.1 1.9z M26.4 10.4 l1.1 -1.9 1.1 1.9z" fill="#e03b3b"/>' +
+      '<rect x="-1.4" y="-2.5" width="36.8" height="5" rx="1.8" fill="#e8ecf0" stroke="#8d99a6" stroke-width="1.4"/></g>'
+    : '<g><rect x="-11" y="-16" width="22" height="33" rx="7" fill="#e8edf2" stroke="#9fabb8" stroke-width="1.8"/>' +
+      '<path d="M-11 -3 h22" stroke="#b02020" stroke-width="4.4"/>' +
+      '<path d="M-11 8 h22" stroke="#c9a227" stroke-width="2.2"/>' +
+      '<path d="M-3.5 -16 v-5 h7 v5" stroke="#c98a4b" stroke-width="3"/>' +
+      '<circle cx="0" cy="-9" r="3" fill="#f7f7f7" stroke="#9fabb8" stroke-width="1.4"/></g>';
+  inner.setAttribute('class', 'flyr');
+  fy.appendChild(inner); fx.appendChild(fy); outer.appendChild(fx);
+  host.appendChild(outer);
+  setTimeout(function () { outer.remove(); }, 1950);
+}
+// Watching Santa, not the train: the bubble and the throwing run only while he
+// himself is on screen — edge-detected each frame from his own x position.
+var xmasRaf = 0, xmasSantaVis = false, xmasLastThrow = 0, xmasWaitNext = 0, xmasWaitOn = false;
+function xmasFrame(ts) {
+  if (!document.body.classList.contains('xmas-on')) { xmasRaf = 0; return; }
+  xmasRaf = requestAnimationFrame(xmasFrame);
+  var t = document.getElementById('xmas-train'), card = t.closest('.chart-card');
+  var tr = t.getBoundingClientRect(), cr = card.getBoundingClientRect();
+  var k = tr.width / 600; // the svg is drawn at 420 of 600 viewBox px
+  var sx = tr.left + 205 * k; // Santa's chest, in screen x
+  var vis = sx > cr.left + 70 && sx < cr.right - 70;
+  var bub = document.getElementById('xbubble');
+  if (bub) bub.setAttribute('opacity', vis ? '1' : '0');
+  if (vis && !xmasSantaVis) xmasLastThrow = ts + 700;
+  if (vis && ts > xmasLastThrow + 3100) { xmasLastThrow = ts; xmasThrow(); }
+  xmasSantaVis = vis;
+  // The elf's WAIT!: random bursts while it actually chases — from the moment
+  // it is on the track behind the train until it leaves the screen.
+  var eb = document.querySelector('.elfbub');
+  if (eb) {
+    var er = eb.parentNode.getBoundingClientRect();
+    var chasing = er.right < tr.left - 6 && er.left > cr.left && er.left < cr.right;
+    if (!chasing) { xmasWaitOn = false; eb.style.opacity = '0'; xmasWaitNext = 0; }
+    else if (ts > xmasWaitNext) {
+      xmasWaitOn = !xmasWaitOn;
+      eb.style.opacity = xmasWaitOn ? '1' : '0';
+      xmasWaitNext = ts + (1600 + Math.random() * 1800);
+    }
+  }
+}
+function setXmas(on) {
+  document.body.classList.toggle('xmas-on', on);
+  // On by default; only an explicit press of the button is remembered (see toggleXmas).
+  var btn = document.getElementById('xmas-btn');
+  if (btn) { btn.textContent = on ? '🚂 Santa: on' : '🚂 Santa: off'; btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (on) { xmasSnow(); if (!xmasRaf) xmasRaf = requestAnimationFrame(xmasFrame); }
+  else {
+    var bub = document.getElementById('xbubble');
+    if (bub) bub.setAttribute('opacity', '0');
+    var f = document.getElementById('xfly'); if (f) f.innerHTML = '';
+    xmasSantaVis = false;
+    var eb = document.querySelector('.elfbub'); if (eb) eb.style.opacity = '0';
+    xmasWaitOn = false; xmasWaitNext = 0;
+  }
+}
+function toggleXmas() { var on = !document.body.classList.contains('xmas-on'); try { localStorage.setItem('ecodan-xmas', on ? '1' : '0'); } catch (e) {} setXmas(on); }
+function xmasCheck() {
+  var btn = document.getElementById('xmas-btn'); if (!btn) return;
+  var season = xmasSeason();
+  btn.style.display = season ? '' : 'none';
+  if (!season && document.body.classList.contains('xmas-on')) setXmas(false);
+}
+(function xmasInit() {
+  xmasCheck();
+  var off = false; try { off = localStorage.getItem('ecodan-xmas') === '0'; } catch (e) {}
+  if (xmasSeason() && !off) setXmas(true);
+  setInterval(xmasCheck, 600000);
+})();
+// XMAS-TRAIN: END easter egg JS
 </script>
 </body>
 </html>
