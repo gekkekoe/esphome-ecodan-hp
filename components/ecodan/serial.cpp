@@ -26,7 +26,7 @@ namespace ecodan
     // driver: a 7-byte answer is only ~8 ms at 9600 8E1 and can be lost whole. A real
     // unit behind 2400 never answers that early. 20 ms stays well inside the 1000 ms
     // answer timeout the request records carry.
-    static const uint32_t PROXY_REPLY_GUARD_MS = 20;
+    static const uint32_t PROXY_REPLY_GUARD_MS = 300;
 
     void EcodanHeatpump::reply_on_proxy(const uint8_t *data, size_t len) {
 #ifdef USE_ESP32
