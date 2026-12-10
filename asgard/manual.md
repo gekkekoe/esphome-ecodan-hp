@@ -130,7 +130,7 @@ Asgard is provided under a strict home-use agreement. By using the Asgard softwa
 
 ## 5. Safety Warnings
 
-> [!DANGER]
+> [!WARNING]
 > **HIGH VOLTAGE WARNING (230 V)**
 > The internal unit of your heat pump operates on mains voltage.
 > * **ALWAYS switch off the power** at the breaker panel before opening the casing.
@@ -165,7 +165,7 @@ Look at the main control board for a connector labelled **CN105**.
 
 ### Step 3 — Connect the PCB
 
-> [!DANGER]
+> [!WARNING]
 > ⚠️ **The breaker must be OFF for every DIP switch change — no exceptions.**
 > Flip no DIP switch while the heat pump is live: the terminals around the FTC board carry **230 V**, and a slip with the board powered is how boards (and people) get hurt. Power off at the breaker panel and wait until **no LED on the board is still lit** — only then touch a switch ([Section 5](#5-safety-warnings)).
 
