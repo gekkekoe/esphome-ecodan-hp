@@ -74,7 +74,7 @@ namespace ecodan
                         buffer.reset();
                         return;
                     }
-                    if (buffer.type() == MsgType::CONNECT_CMD) {
+                    if (buffer.matches(connect_request, sizeof(connect_request))) {
                         proxy_uart_->write_array(connect_response, sizeof(connect_response));
                         //ESP_LOGD(TAG, "Connect frame from proxy interface answered locally.");
                         buffer.reset();
