@@ -201,6 +201,7 @@ namespace ecodan
         bool shadow_connected();
         void serial_io_task();
         void process_serial_byte(uint8_t byte, Message& buffer, bool is_proxy_message);
+        void reply_on_proxy(const uint8_t *data, size_t len);
         
         static void serial_io_task_trampoline(void *arg) {
             static_cast<EcodanHeatpump*>(arg)->serial_io_task();
