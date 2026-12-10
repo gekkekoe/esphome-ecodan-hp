@@ -1,10 +1,5 @@
 #include "ecodan.h"
 
-#ifdef USE_ESP32
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#endif
-
 namespace esphome {
 namespace ecodan 
 {
@@ -19,21 +14,6 @@ namespace ecodan
     const uint8_t keep_alive_response[] = { 0xfc, 0x61, 0x02, 0x7a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13 };
 
     const uint8_t ack_response[] = { 0xfc, 0x61, 0x02, 0x7a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13 };
-
-    // CN105/A1M turnaround guard. The controller arms its receiver around its own
-    // transmission (its send routine both transmits and arms in one step), so a reply
-    // that starts inside that dead time collides with the controller's still-enabled
-    // driver: a 7-byte answer is only ~8 ms at 9600 8E1 and can be lost whole. A real
-    // unit behind 2400 never answers that early. 20 ms stays well inside the 1000 ms
-    // answer timeout the request records carry.
-    static const uint32_t PROXY_REPLY_GUARD_MS = 300;
-
-    void EcodanHeatpump::reply_on_proxy(const uint8_t *data, size_t len) {
-#ifdef USE_ESP32
-        vTaskDelay(pdMS_TO_TICKS(PROXY_REPLY_GUARD_MS));
-#endif
-        this->proxy_uart_->write_array(data, len);
-    }
 
     void EcodanHeatpump::process_serial_byte(uint8_t byte, Message& buffer, bool is_proxy_message) {
 
@@ -68,7 +48,7 @@ namespace ecodan
                         case SetType::BASIC_SETTINGS:
                         case SetType::ROOM_SETTINGS:
                             // send ack and drop cmd
-                            reply_on_proxy(ack_response, sizeof(ack_response));
+                            proxy_uart_->write_array(ack_response, sizeof(ack_response));
                             buffer.reset();
                             ESP_LOGW("ecodan.diag", "slave SET acked locally (dropped)");
                             //ESP_LOGD(TAG, "Dropping slave cmd");
@@ -83,26 +63,26 @@ namespace ecodan
                     
 
                     if (buffer.matches(first_request, sizeof(first_request))) {
-                        reply_on_proxy(expected_first_response, sizeof(expected_first_response));
+                        proxy_uart_->write_array(expected_first_response, sizeof(expected_first_response));
                         //ESP_LOGD(TAG, "Handshake: First request detected, sending response.");
                         buffer.reset();
                         return;
                     }
                     if (buffer.matches(second_request, sizeof(second_request))) {
-                        reply_on_proxy(expected_second_response, sizeof(expected_second_response));
+                        proxy_uart_->write_array(expected_second_response, sizeof(expected_second_response));
                         //ESP_LOGD(TAG, "Handshake: Second request detected, sending response. Handshake complete!");
                         buffer.reset();
                         return;
                     }
                     if (buffer.matches(connect_request, sizeof(connect_request))) {
-                        reply_on_proxy(connect_response, sizeof(connect_response));
+                        proxy_uart_->write_array(connect_response, sizeof(connect_response));
                         //ESP_LOGD(TAG, "Connect frame from proxy interface answered locally.");
                         buffer.reset();
                         return;
                     }
 
                     if (buffer.matches(keep_alive_request, sizeof(keep_alive_request))) {
-                        reply_on_proxy(keep_alive_response, sizeof(keep_alive_response));
+                        proxy_uart_->write_array(keep_alive_response, sizeof(keep_alive_response));
                         //ESP_LOGD(TAG, "keep alive request detected");
                         buffer.reset();
                         return;
@@ -116,7 +96,7 @@ namespace ecodan
                         const uint8_t* cached = response_cache_.lookup(buffer.buffer(), buffer.get_write_offset(), &cached_length);
                         if (cached != nullptr) {
                             ESP_LOGD(TAG, "MITM replay for GET 0x%02X", static_cast<uint8_t>(buffer.payload_type<GetType>()));
-                            reply_on_proxy(cached, cached_length);
+                            proxy_uart_->write_array(cached, cached_length);
                             buffer.reset();
                             return;
                         }
@@ -145,7 +125,7 @@ namespace ecodan
                     // Own GET answers are not mirrored back: the proxy never
                     // asked for them. SET acks keep being mirrored as before.
                     if (this->proxy_available() && !(matching_response && buffer.type() == MsgType::GET_RES))
-                        this->reply_on_proxy(buffer.buffer(), buffer.get_write_offset());
+                        this->proxy_uart_->write_array(buffer.buffer(), buffer.get_write_offset());
                     // enqueue full packet 
                     if (uxQueueSpacesAvailable(this->rx_message_queue_) == 0) {
                         Message discarded_message;
