@@ -49,3 +49,19 @@ Asgard users can navigate to `http://esp_ip/dashboard` and click on the Logs tab
 DHW is prohibited by one of the following:
 * Hour schedules in MRC/Melcloud
 * Server Control is active and DHW prohibited is enabled
+
+## 6. Help, my compilation fails!
+
+Use the pre-built releases. Compiling yourself means you're on the bleeding edge—if it bleeds, you stop the bleeding. I only test and support the pre-built binaries, so toolchain and build errors are yours to debug.
+
+If you can reproduce the issue on a pre-built release, open a discussion and attach the logs.
+
+## 7. I have a question about my installation
+
+My support covers the software, not your heat pump setup itself. Questions about wiring (except Asgard), refrigerant, or general heat pump behavior are best answered by your service manual, your installer, or community forums (and chatbots can help with quick lookups).
+
+Suspect a bug or unexpected behavior caused by this firmware? Open a discussion with your logs attached (see #4), and I'll be happy to investigate.
+
+## 8. I see scary log messages!
+
+Logs are written for me as the developer. You are welcome to read and monitor them, but I don't provide line-by-line explanations of what every log message means.
