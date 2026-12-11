@@ -119,12 +119,10 @@ select:
       - ${eco}
     set_action:
       - lambda: |-
-          if (x == "${normal}") {
-            id(ecodan_instance).set_dhw_mode(esphome::ecodan::Status::DhwMode::NORMAL);
+          auto index = id(heatpump_select_dhw_mode).index_of(x);
+          if (index.has_value() && index.value() != id(heatpump_select_dhw_mode).active_index().value_or(-1)) {
+            id(ecodan_instance).set_dhw_mode(static_cast<esphome::ecodan::Status::DhwMode>(index.value()));
           }
-          else if (x == "${eco}") {
-            id(ecodan_instance).set_dhw_mode(esphome::ecodan::Status::DhwMode::ECO);
-          }      
 
 # diagnostics
 text_sensor:
@@ -651,6 +649,11 @@ binary_sensor:
     status_dhw_eco:
       id: status_dhw_eco 
       name: ${status_dhw_eco}
+      on_state:
+        - lambda: |-
+            const size_t index = x ? 1u : 0u;
+            if (id(heatpump_select_dhw_mode).active_index().value_or(-1) != index)
+              id(heatpump_select_dhw_mode).publish_state(index);
     status_compressor:
       id: status_compressor
       name: ${status_compressor}
