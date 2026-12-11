@@ -302,6 +302,25 @@ namespace esphome
                     previous_mode, this->dhw_old_z1_setpoint_, this->dhw_old_z2_setpoint_);
             }
 
+            // DHW ended without a heating demand: restore setpoints
+            bool leaving_dhw_idle = (previous_mode == dhw_mode || previous_mode == legionella_mode)
+                                 && (new_mode != dhw_mode && new_mode != legionella_mode)
+                                 && new_mode != heating_mode && !status.DefrostActive;
+            if (leaving_dhw_idle) {
+                if (!std::isnan(this->dhw_old_z1_setpoint_)) {
+                    ESP_LOGD(OPTIMIZER_TAG, "Post-DHW: No demand after DHW. Restoring original setpoint Z1: %.1f.", this->dhw_old_z1_setpoint_);
+                    this->set_flow_temp(this->dhw_old_z1_setpoint_, OptimizerZone::ZONE_1);
+                }
+                if (status.has_2zones() && !std::isnan(this->dhw_old_z2_setpoint_)) {
+                    ESP_LOGD(OPTIMIZER_TAG, "Post-DHW: No demand after DHW. Restoring original setpoint Z2: %.1f.", this->dhw_old_z2_setpoint_);
+                    this->set_flow_temp(this->dhw_old_z2_setpoint_, OptimizerZone::ZONE_2);
+                }
+                // Both saved values and the window are spent, whoever ends the day.
+                this->dhw_old_z1_setpoint_ = NAN;
+                this->dhw_old_z2_setpoint_ = NAN;
+                this->dhw_post_run_expiration_ = 0;
+            }
+
             // Armed on DHW -> heating transition to allow a window of 5m without clamping
             bool dhw_to_heating = (previous_mode == dhw_mode || previous_mode == legionella_mode)
                                && (new_mode == heating_mode);
