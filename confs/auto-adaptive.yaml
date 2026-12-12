@@ -92,6 +92,8 @@ esphome:
 
             // instantiate optimizer
             id(optimizer_ptr) = new esphome::optimizer::Optimizer(state);
+            // Asgard master: slave flow target changes are ignored while ODIN owns the flow setpoint
+            id(ecodan_instance).set_flow_owned_externally([]() { return id(optimizer_ptr)->odin_owns_flow_setpoint(); });
             ${asgard_prefix} id(odin_forwarder).set_optimizer(id(optimizer_ptr));
 
 

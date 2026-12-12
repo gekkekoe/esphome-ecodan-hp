@@ -201,6 +201,8 @@ namespace ecodan
 
     bool EcodanHeatpump::schedule_cmd(Message& cmd)
     {   
+        if (!applyingSlaveSet)
+            lastSlaveSetMs = 0;  // Asgard master: a slave repeat after our own command is a new request
         cmdQueue.emplace(QueuedCommand{std::move(cmd), 0, 0});
         return dispatch_next_cmd();
     }
@@ -272,7 +274,8 @@ namespace ecodan
         loopIndex = (loopIndex + 1) % MAX_STATUS_CMD_SIZE;
 
         // only execute when we have sensors and a ftc version is known, since ftc7 gets a lot for free
-        if (hasRequestCodeSensors && requestCodesEnabled && this->shadow_connected() && loopIndex == 0) {
+        // MELCloud master: no service codes of our own while the slave is present
+        if (hasRequestCodeSensors && requestCodesEnabled && this->shadow_connected() && loopIndex == 0 && !proxy_owns_bus()) {
             int counter = 0;
             while (counter <= MAX_SERVICE_CODE_CMD_SIZE && activeRequestCode == Status::REQUEST_CODE::NONE) {
                 counter++;
@@ -296,7 +299,7 @@ namespace ecodan
             //ESP_LOGE(TAG, "Active svc: %d", static_cast<int16_t>(activeRequestCode));
             return true;
         }
-        if (proxy_available())
+        if (proxy_owns_bus())
             return true;
 
         cmdIndex = (cmdIndex + 1) % (!initialCmdCompleted() ? MAX_INITIAL_CMD_SIZE : MAX_STATUS_CMD_SIZE);
@@ -316,6 +319,12 @@ namespace ecodan
 
         const unsigned long REQUEST_RETRY_INTERVAL = 1*1000; 
         static unsigned long last_svc_request_time = 0;
+
+        // MELCloud master: a slave showed up mid-exchange; drop ours, never collide with it
+        if (activeRequestCode != Status::REQUEST_CODE::NONE && proxy_owns_bus()) {
+            activeRequestCode = Status::REQUEST_CODE::NONE;
+            activeRequestCodeRetries = 0;
+        }
 
         if (this->shadow_connected() && this->requestCodesEnabled && activeRequestCode != Status::REQUEST_CODE::NONE) {
             unsigned long current_time = millis();
@@ -348,9 +357,9 @@ namespace ecodan
 
     bool EcodanHeatpump::dispatch_next_cmd()
     {
-        if (cmdQueue.empty())
+        if (cmdQueue.empty() || this->proxyBridgeMode.load())
         {
-            return true;
+            return true;  // Asgard master: the sequencer sends writes (bridge_send_write)
         }
         
         QueuedCommand& pending_cmd = cmdQueue.front();
@@ -400,7 +409,7 @@ namespace ecodan
 
     bool EcodanHeatpump::disconnect()
     {
-        if (proxy_available())
+        if (proxy_owns_bus())
             return true;
 
         Message cmd{MsgType::CONNECT_CMD};

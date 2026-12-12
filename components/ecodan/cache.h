@@ -25,7 +25,11 @@ namespace ecodan
         void fill(const uint8_t* buffer, uint8_t length);
 
         // Fresh cached answer for a request frame, or nullptr when absent/expired.
-        const uint8_t* lookup(const uint8_t* buffer, uint8_t length, uint8_t* out_length);
+        // min_ttl_ms widens the freshness window (Asgard master serves stale answers).
+        const uint8_t* lookup(const uint8_t* buffer, uint8_t length, uint8_t* out_length, uint32_t min_ttl_ms = 0);
+
+        // (payload type, sub) of a request or response frame; type 0 marks an unusable frame.
+        static void key(const uint8_t* buffer, uint8_t length, uint8_t* type, uint16_t* sub);
 
         // Number of distinct payload types observed, used as shadow-connected evidence.
         size_t distinct_types() const { return distinct_types_; }
@@ -42,8 +46,6 @@ namespace ecodan
             uint8_t bytes[HEADER_SIZE_B + PAYLOAD_SIZE + sizeof(uint8_t)];
         };
 
-        // (payload type, sub) of a request or response frame; type 0 marks an unusable frame.
-        static void key(const uint8_t* buffer, uint8_t length, uint8_t* type, uint16_t* sub);
         static uint32_t ttl_ms(uint8_t type);
 
         Entry entries_[MAX_ENTRIES];
