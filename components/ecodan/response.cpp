@@ -567,9 +567,9 @@ namespace ecodan
     void EcodanHeatpump::handle_set_response(Message& res)
     {
         //ESP_LOGW(TAG, res.debug_dump_packet().c_str());
-        if (!cmdQueue.empty())
+        // A late or duplicate SET ack must not retire a waiting GET (#499).
+        if (!cmdQueue.empty() && cmdQueue.front().message.type() == MsgType::SET_CMD)
             cmdQueue.pop_front();
-
 
         if (res.type() != MsgType::SET_RES)
         {
