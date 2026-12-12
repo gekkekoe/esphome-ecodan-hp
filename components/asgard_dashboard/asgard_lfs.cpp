@@ -4,7 +4,9 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/defines.h"
 #include "freertos/task.h"
+#include <esp_flash.h>
 #include <esp_littlefs.h>
+#include <esp_partition.h>
 #include <esp_system.h>
 #include <cerrno>
 #include <algorithm>
@@ -184,10 +186,7 @@ void repair_head(const char* path, size_t max_records,
     ESP_LOGI(TAG_LFS, "LFS: %s bookmark was %zu record(s) stale, head corrected", path, advance);
 }
 
-// ── Minute dump container ────────────────────────────────────────────────────
-// Records oldest-first behind the ring's own header; magic, version and record
-// size are shared with any 64-byte archive, so the stamp and head == count say
-// what the file actually is.
+// ── Minute dump container: oldest-first records behind a ring header, stamped in reserved[] ──
 void tag_minute_dump(CircularFileHeader& hdr) {
     uint32_t tag = MINUTE_DUMP_TAG;
     memcpy(hdr.reserved, &tag, sizeof(tag));
@@ -371,32 +370,91 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
 
 static void log_ota_boot_state();
 
+// The table as it is in flash: without this a field report says nothing about why history is off.
+static void log_partition_table() {
+    ESP_LOGW(TAG_LFS, "LFS: partition table in flash:");
+    esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_ANY, ESP_PARTITION_SUBTYPE_ANY, nullptr);
+    while (it != nullptr) {
+        const esp_partition_t* p = esp_partition_get(it);
+        if (p != nullptr)
+            ESP_LOGW(TAG_LFS, "LFS:   %-10s type %u subtype %u  0x%06lx + 0x%lu KB",
+                     p->label, (unsigned)p->type, (unsigned)p->subtype,
+                     (unsigned long)p->address, (unsigned long)(p->size / 1024));
+        it = esp_partition_next(it);
+    }
+    esp_partition_iterator_release(it);
+}
+
+// An OTA never rewrites the table at 0x8000, so old-table devices still lack the row: claim the area the csv names.
+static const esp_partition_t* claim_reserved_history() {
+    log_partition_table();
+
+    uint32_t flash_size = 0;
+    if (esp_flash_get_size(nullptr, &flash_size) != ESP_OK || flash_size <= LFS_RESERVED_OFFSET) {
+        ESP_LOGE(TAG_LFS, "LFS: no history partition and no flash above 0x%lx — history stays off",
+                 (unsigned long)LFS_RESERVED_OFFSET);
+        return nullptr;
+    }
+    const uint32_t spare = flash_size - LFS_RESERVED_OFFSET;
+    if (spare < LFS_RESERVED_MIN) {
+        ESP_LOGE(TAG_LFS, "LFS: only %lu KB above 0x%lx — too little for a minute archive (needs %lu KB)",
+                 (unsigned long)(spare / 1024), (unsigned long)LFS_RESERVED_OFFSET,
+                 (unsigned long)(LFS_RESERVED_MIN / 1024));
+        return nullptr;
+    }
+
+    const esp_partition_t* reserved = nullptr;
+    const esp_err_t err = esp_partition_register_external(nullptr, LFS_RESERVED_OFFSET,
+                                std::min(LFS_RESERVED_SIZE, spare), "history",
+                                ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, &reserved);
+    if (err != ESP_OK || reserved == nullptr) {
+        ESP_LOGE(TAG_LFS, "LFS: 0x%lx could not be claimed for history — %s",
+                 (unsigned long)LFS_RESERVED_OFFSET, esp_err_to_name(err));
+        return nullptr;
+    }
+    ESP_LOGW(TAG_LFS, "LFS: history on the reserved area 0x%lx (%lu KB) — table has no history row, flash over USB to formalise it",
+             (unsigned long)reserved->address, (unsigned long)(reserved->size / 1024));
+    return reserved;
+}
+
+// Mount by handle: serves the table's row and a claimed area alike, label lookups still work.
+static bool mount_history(const esp_partition_t* part) {
+    esp_vfs_littlefs_conf_t conf = {
+        .base_path              = "/lfs",
+        .partition_label        = nullptr,
+        .partition              = part,
+        .format_if_mount_failed = true,   // a damaged filesystem is rewritten here
+        .dont_mount             = false,
+    };
+    if (esp_vfs_littlefs_register(&conf) == ESP_OK) return true;
+    ESP_LOGE(TAG_LFS, "LFS: no filesystem on %s at 0x%lx (%lu KB)", part->label,
+             (unsigned long)part->address, (unsigned long)(part->size / 1024));
+    return false;
+}
+
 // ── LittleFS mount + file initialisation ─────────────────────────────────────
 void EcodanDashboard::setup_lfs() {
-    // Check if LFS partition exists
     const esp_partition_t* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "history");
-    
+    bool claimed = false;
     if (part == nullptr) {
-        ESP_LOGE(TAG_LFS, "Partition 'history' NOT FOUND in partition table!");
-        ESP_LOGE(TAG_LFS, "LFS is disabled. Please flash the device via USB to update the partition table.");
+        ESP_LOGE(TAG_LFS, "Partition 'history' NOT FOUND in the table — claiming the reserved area instead");
+        part   = claim_reserved_history();
+        claimed = part != nullptr;
+    }
+
+    // A row that will not mount even after formatting is the second case worth saving.
+    if (part != nullptr && mount_history(part)) {
+        this->lfs_mounted_ = true;
+    } else if (!claimed) {
+        const esp_partition_t* reserved = claim_reserved_history();
+        if (reserved != nullptr && mount_history(reserved)) this->lfs_mounted_ = true;
+    }
+    if (!this->lfs_mounted_) {
+        ESP_LOGE(TAG_LFS, "LFS is disabled: nothing to mount history on.");
         return;
     }
 
-    esp_vfs_littlefs_conf_t conf = {
-        .base_path             = "/lfs",
-        .partition_label       = "history",
-        .format_if_mount_failed = true,
-        .dont_mount            = false,
-    };
-    
-    if (esp_vfs_littlefs_register(&conf) != ESP_OK) {
-        ESP_LOGE(TAG_LFS, "LittleFS mount failed — history disabled");
-        return;  // lfs_mounted_ stays false
-    }
-    this->lfs_mounted_ = true;
-
-    // A restore renames the ring aside and the restored archive in; only a power
-    // cut between those two renames leaves the predecessor behind.
+    // Only a power cut between the two renames of a restore leaves the predecessor behind.
     {
         struct stat st {};
         if (stat(LFS_MINUTES_OLD_PATH, &st) == 0) {

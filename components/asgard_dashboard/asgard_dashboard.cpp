@@ -1466,8 +1466,7 @@ void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
   if (buffered > 0) memcpy(http_wb_snap_, lfs_write_buf_, buffered * sizeof(MinuteRecord));
   xSemaphoreGive(history_mutex_);
 
-  // history_count_ counts the records still in RAM, whose file slots are stale:
-  // read the first part, take the rest from RAM oldest to newest.
+  // history_count_ are records still in RAM whose file slots are stale: read the file, then RAM.
   const size_t on_file = (count >= flushing + buffered) ? count - flushing - buffered : 0;
   const size_t total   = on_file + flushing + buffered;
   if (total == 0) {
@@ -1506,8 +1505,7 @@ void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
   httpd_resp_set_hdr(req, "Content-Disposition", disp);
   httpd_resp_set_hdr(req, "Connection", "close");
 
-  // head == count is the chronological layout; a restorer with less room keeps
-  // the newest.
+  // head == count is the chronological layout; a restorer with less room keeps the newest.
   CircularFileHeader hdr{};
   hdr.magic       = HISTORY_MAGIC;
   hdr.version     = HISTORY_VERSION;
@@ -1563,8 +1561,7 @@ void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
 // Upper bound on lfs_task_ moving a staged archive (up to 2.7 MB) into the ring.
 static constexpr uint32_t MINUTE_IMPORT_TIMEOUT_MS = 180000;
 
-// POST /dashboard/import/minutes — closes the staged transfer, waits for
-// lfs_task_ to swap it in, and reports what the ring holds.
+// POST /dashboard/import/minutes: closes the transfer, waits for the swap, reports the ring.
 void EcodanDashboard::handle_import_minutes_(AsyncWebServerRequest *request) {
   httpd_req_t *req = *request;
   MinuteImport &imp = this->minute_import_;

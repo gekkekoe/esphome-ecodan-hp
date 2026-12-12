@@ -23,6 +23,11 @@ inline constexpr size_t LFS_FLUSH_COUNT = 5;    // flush every 5 minute-records
 inline constexpr size_t LFS_DATA_OFFSET = 64;    // file header is exactly 64 bytes
 
 inline constexpr uint32_t LFS_HEADER_PERSIST_MS = 3600000;  // 60 min
+// Where partitions_16mb.csv declares history; a device with an older table mounts here.
+inline constexpr uint32_t LFS_RESERVED_OFFSET = 0x800000;
+inline constexpr uint32_t LFS_RESERVED_SIZE   = 0x800000;  // 8 MB
+// 30 days of minutes need 2.7 MB, so below this the area is not worth claiming.
+inline constexpr uint32_t LFS_RESERVED_MIN    = 0x400000;  // 4 MB
 
 inline constexpr size_t LFS_HEAD_REPAIR_SCAN = 90;
 // Ring growth waits for the confirmed boot; see run_deferred_lfs_work_().

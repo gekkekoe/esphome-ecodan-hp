@@ -642,9 +642,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   uint32_t          lfs_boot_ms_{0};
   uint8_t           lfs_grow_attempts_{0};
 
-  // ── Minute-archive restore (POST /dashboard/import/minutes) ───────────────
-  // Staged in LFS_MINUTES_IMPORT_PATH; lfs_task_ swaps it in and answers over
-  // minute_import_done_.
+  // ── Minute restore: staged in LFS_MINUTES_IMPORT_PATH, swapped by lfs_task_, answered over minute_import_done_ ──
   static constexpr size_t MINUTE_IMPORT_BATCH = 64;  // records per staging write
 
   struct MinuteImport {
