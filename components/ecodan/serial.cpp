@@ -88,6 +88,13 @@ namespace ecodan
                         return;
                     }
 
+                    if (this->proxyBridgeMode.load()) {
+                        // Asgard master: no slave frame ever reaches the heat pump
+                        bridge_handle_slave_frame(buffer);
+                        buffer.reset();
+                        return;
+                    }
+
                     // Proxy GETs are answered from the response cache
                     // immediately
                     if (buffer.type() == MsgType::GET_CMD ||
@@ -104,7 +111,9 @@ namespace ecodan
 
                     // proxy full packet only
                     if (xSemaphoreTake(this->uart_tx_mutex_, (TickType_t)10) == pdTRUE) {
-                        this->uart_->write_array(buffer.buffer(), buffer.get_write_offset());
+                        // the mode is switched under this mutex: never forward into Asgard master
+                        if (!this->proxyBridgeMode.load())
+                            this->uart_->write_array(buffer.buffer(), buffer.get_write_offset());
                         xSemaphoreGive(this->uart_tx_mutex_);
                     }
 
@@ -124,7 +133,9 @@ namespace ecodan
 
                     // Own GET answers are not mirrored back: the proxy never
                     // asked for them. SET acks keep being mirrored as before.
-                    if (this->proxy_available() && !(matching_response && buffer.type() == MsgType::GET_RES))
+                    if (this->proxyBridgeMode.load())
+                        bridge_late_answer(buffer);  // Asgard master: nothing else goes to the slave
+                    else if (this->proxy_available() && !(matching_response && buffer.type() == MsgType::GET_RES))
                         this->proxy_uart_->write_array(buffer.buffer(), buffer.get_write_offset());
                     // enqueue full packet 
                     if (uxQueueSpacesAvailable(this->rx_message_queue_) == 0) {
@@ -138,6 +149,88 @@ namespace ecodan
             
             buffer.reset();
         }
+    }
+
+    // ---- Asgard master: serial task side -----------------------------------
+    //
+    // The slave only ever talks to us. GETs are answered from the response
+    // cache; a miss is posted to the main loop (which asks the heat pump when
+    // the bus is free) and the slave retries. SETs are acked at once and
+    // posted to the main loop, which decodes them into our own setters
+    // (slave_set.h). Nothing here writes to the heat pump.
+
+    void EcodanHeatpump::bridge_handle_slave_frame(Message& buffer) {
+        this->slaveWaitResType = 0;  // any new slave frame supersedes the one it waited on
+
+        switch (buffer.type())
+        {
+        case MsgType::GET_CMD:
+        case MsgType::GET_CONFIGURATION: {
+            uint8_t cached_length = 0;
+            const uint8_t* cached = response_cache_.lookup(buffer.buffer(), buffer.get_write_offset(), &cached_length, BRIDGE_STALE_MS);
+            // a service code answer with status 0 means "not ready yet": ask again
+            if (cached != nullptr && cached_length > HEADER_SIZE_A + 3 &&
+                cached[HEADER_SIZE_A] == static_cast<uint8_t>(GetType::SERVICE_REQUEST_CODE) && cached[HEADER_SIZE_A + 3] == 0)
+                cached = nullptr;
+            if (cached != nullptr) {
+                proxy_uart_->write_array(cached, cached_length);
+                return;
+            }
+            uint8_t type;
+            uint16_t sub;
+            ResponseCache::key(buffer.buffer(), buffer.get_write_offset(), &type, &sub);
+            if (type == 0)
+                return;
+            if (this->relay_queue_ == nullptr || xQueueSend(this->relay_queue_, &buffer, (TickType_t)0) != pdTRUE) {
+                ESP_LOGW(TAG, "bridge: relay queue full, slave GET 0x%02X not relayed", type);
+                return;
+            }
+            this->slaveWaitResType = static_cast<uint8_t>(buffer.type() == MsgType::GET_CMD ? MsgType::GET_RES : MsgType::CONFIGURATION_RES);
+            this->slaveWaitType = type;
+            this->slaveWaitSub = sub;
+            this->slaveWaitMs = millis();
+            return;
+        }
+        case MsgType::SET_CMD:
+            // acked at once; the main loop decodes it and applies it through our own setters
+            proxy_uart_->write_array(ack_response, sizeof(ack_response));
+            // MELCloud's other keep-alive: a controller frame with no flag set
+            // (e.g. FC 41 02 7A 10 34 00 01 00..00 FE every 2 min). Nothing to apply.
+            if (buffer.payload_type<SetType>() == SetType::CONTROLLER_SETTING && buffer[1] == 0) {
+                ESP_LOGD(TAG, "bridge: slave keep-alive (controller frame, no flags) acked");
+                return;
+            }
+            if (this->relay_queue_ == nullptr || xQueueSend(this->relay_queue_, &buffer, (TickType_t)0) != pdTRUE)
+                ESP_LOGW(TAG, "bridge: relay queue full, slave SET 0x%02X acked but dropped",
+                         static_cast<uint8_t>(buffer.payload_type<uint8_t>()));
+            return;
+        case MsgType::CONNECT_CMD:
+            // e.g. a slave disconnect: our own session stays up
+            proxy_uart_->write_array(connect_response, sizeof(connect_response));
+            return;
+        default:
+            return;
+        }
+    }
+
+    // FTC answer while in Asgard master: if it is what the slave asked last
+    // (nothing sent since, under BRIDGE_LATE_ANSWER_MS), hand it over as a
+    // slow heat pump would have.
+    void EcodanHeatpump::bridge_late_answer(Message& buffer) {
+        if (this->slaveWaitResType == 0 || !this->proxy_uart_ ||
+            static_cast<uint8_t>(buffer.type()) != this->slaveWaitResType)
+            return;
+        if (millis() - this->slaveWaitMs >= BRIDGE_LATE_ANSWER_MS) {
+            this->slaveWaitResType = 0;
+            return;
+        }
+        uint8_t type;
+        uint16_t sub;
+        ResponseCache::key(buffer.buffer(), buffer.get_write_offset(), &type, &sub);
+        if (type != this->slaveWaitType || sub != this->slaveWaitSub)
+            return;
+        this->slaveWaitResType = 0;
+        this->proxy_uart_->write_array(buffer.buffer(), buffer.get_write_offset());
     }
 
     void EcodanHeatpump::serial_io_task() {
@@ -195,6 +288,8 @@ namespace ecodan
             xSemaphoreGive(this->uart_tx_mutex_);
             // Opens the MITM bus-owning window until our answer arrives.
             mark_request_pending(msg);
+            if (this->proxyBridgeMode.load())
+                bridge_expect(msg);  // Asgard master: wait for this answer before the next send
         } else {
             ESP_LOGE(TAG, "failed to acquire uart_tx_mutex");
         }

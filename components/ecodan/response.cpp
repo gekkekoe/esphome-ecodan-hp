@@ -558,6 +558,8 @@ namespace ecodan
     void EcodanHeatpump::handle_set_response(Message& res)
     {
         //ESP_LOGW(TAG, res.debug_dump_packet().c_str());
+        if (this->proxyBridgeMode.load())
+            return;  // Asgard master: bridge_on_answer() completed the write it answers, if any
         if (!cmdQueue.empty())
             cmdQueue.pop();
 

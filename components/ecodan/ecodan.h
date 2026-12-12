@@ -98,6 +98,12 @@ namespace ecodan
         void set_polling_interval(uint32_t ms) { this->set_update_interval(ms); }
         void set_uart_parent(uart::UARTComponent *uart) { this->uart_ = uart; }
         void set_proxy_uart(uart::UARTComponent *uart) { this->proxy_uart_ = uart; }
+        // proxy bus master: false = MELCloud master (passthrough), true = Asgard master (bridge).
+        // At runtime (select) the main loop applies it between transactions.
+        void set_proxy_bridge_mode(bool bridge);
+        // Asgard master: true while another controller (ODIN) owns the flow
+        // setpoint; slave flow target changes are then ignored.
+        void set_flow_owned_externally(std::function<bool()> check) { this->flowOwnedExternally = check; }
         void set_dallas_zone_feed_temperature(esphome::ecodan::Zone zone, float value) {
             if (zone == esphome::ecodan::Zone::ZONE_2) status.Z2DallasFeedTemperature = value;
             else status.Z1DallasFeedTemperature = value;
@@ -134,6 +140,8 @@ namespace ecodan
         uint8_t initialCount = 0;
         bool slaveDetected = false;
         bool ignoreSlaveCMDs = false;
+        std::atomic<bool> proxyBridgeMode{false};  // applied mode; written by the main loop, read by the serial task
+        bool requestedBridgeMode = false;
 
         Status status;
         float temperatureStep = 0.5f;
@@ -165,12 +173,60 @@ namespace ecodan
         QueueHandle_t rx_message_queue_ = nullptr;
         SemaphoreHandle_t uart_tx_mutex_ = nullptr;
 
+        // ---- Asgard master (bridge) ----
+        // The main loop is the only sender to the heat pump: one transaction
+        // at a time (send, then wait for the matching answer or a timeout).
+        // Writes (cmdQueue) pause reads and go one by one; reads resume
+        // BRIDGE_SETTLE_MS after the last write. The slave is answered by the
+        // serial task from the response cache; its SETs are decoded and
+        // applied through our own setters (slave_set.h).
+        static constexpr uint32_t BRIDGE_STALE_MS = 120 * 1000;         // cached answers served up to this old
+        static constexpr uint32_t BRIDGE_LATE_ANSWER_MS = 2000;         // a still waiting slave gets the relayed answer
+        static constexpr uint32_t BRIDGE_ANSWER_TIMEOUT_MS = 1000;
+        static constexpr uint32_t BRIDGE_SETTLE_MS = 2000;
+        static constexpr uint32_t BRIDGE_RELAY_MAX_AGE_MS = 5000;       // relayed GETs nobody waits for anymore
+        static constexpr int BRIDGE_MAX_WRITE_RETRIES = 30;             // as dispatch_next_cmd
+        static constexpr uint32_t BRIDGE_SVC_DEADLINE_MS = 30 * 1000;   // a service code exchange ends by then
+        static constexpr size_t BRIDGE_MAX_RELAYED_GETS = 4;
+        static constexpr size_t BRIDGE_SLAVE_SET_QUEUE_CAP = 8;  // slave SETs are dropped while cmdQueue holds this many
+        static constexpr uint32_t BRIDGE_SLAVE_SET_DEDUPE_MS = 2000;
+        QueueHandle_t relay_queue_ = nullptr;  // serial task -> main loop: slave GET misses and SETs
+        std::function<bool()> flowOwnedExternally = nullptr;
+        // main loop only
+        bool bridgeWaiting = false;
+        uint32_t bridgeSentMs = 0;
+        uint8_t bridgeResType = 0;
+        uint8_t bridgePayloadType = 0;
+        bool bridgeWriteWaiting = false;  // the transaction in flight is our cmdQueue front
+        bool bridgeWritePhase = false;
+        bool bridgeSettling = false;  // after a write phase: no reads until BRIDGE_SETTLE_MS passed
+        uint32_t bridgeSettleStart = 0;
+        bool bridgeReadDue = false;
+        bool bridgeRelayCredit = false;
+        Status::REQUEST_CODE bridgeSvcCode = Status::REQUEST_CODE::NONE;  // exchange being timed
+        uint32_t bridgeSvcStart = 0;
+        uint32_t slaveRoomTargetCount = 0;  // counts applied slave room targets, so repeats still publish
+        Message lastSlaveSet;               // last applied slave SET, for dropping an immediate repeat
+        uint32_t lastSlaveSetMs = 0;        // 0 = none, or a command of ours came after it
+        bool applyingSlaveSet = false;      // schedule_cmd() called for a slave SET
+        struct RelayedGet {
+            Message message;
+            uint32_t queued_ms = 0;
+            bool valid = false;
+        };
+        RelayedGet relayedGets[BRIDGE_MAX_RELAYED_GETS];
+        // serial task only: the slave's last GET we could not answer yet
+        uint8_t slaveWaitResType = 0;
+        uint8_t slaveWaitType = 0;
+        uint16_t slaveWaitSub = 0;
+        uint32_t slaveWaitMs = 0;
+
         void on_shutdown() override;
         bool serial_tx(Message& msg);
         
         bool disconnect();
         void reset_connection() {
-            if (proxy_available())
+            if (proxy_owns_bus())
                 return;
 
             connected = false;
@@ -195,6 +251,18 @@ namespace ecodan
 
         void proxy_ping();
         bool proxy_available();
+        // MELCloud master with a live slave: the slave is bus master, we only snoop
+        bool proxy_owns_bus() { return !proxyBridgeMode.load() && proxy_available(); }
+        void bridge_loop();
+        void bridge_apply_mode(uint32_t now);
+        void bridge_drain_relay_queue(uint32_t now);
+        void bridge_expect(Message& msg);
+        void bridge_on_answer(Message& res);
+        void bridge_send_write();
+        bool bridge_send_relay(uint32_t now);
+        void bridge_apply_slave_set(Message& msg);
+        void bridge_handle_slave_frame(Message& buffer);
+        void bridge_late_answer(Message& buffer);
         void mark_request_pending(Message& msg);
         void clear_request_pending();
         bool request_in_flight();

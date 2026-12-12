@@ -22,6 +22,13 @@ namespace ecodan
         heatpumpInitialized = initialize();
         this->last_proxy_activity_ = std::chrono::steady_clock::now();
 
+        if (this->proxy_uart_) {
+            // Asgard master: slave requests we have to put on the bus ourselves
+            this->relay_queue_ = xQueueCreate(8, sizeof(Message));
+            if (this->relay_queue_ == nullptr)
+                ESP_LOGE(TAG, "Could not create relay_queue");
+        }
+
         BaseType_t task_core_id;
 #if CONFIG_FREERTOS_UNICORE
         task_core_id = 0;
@@ -90,6 +97,7 @@ namespace ecodan
 
     void EcodanHeatpump::dump_config() {
         ESP_LOGI(TAG, "config"); 
+        ESP_LOGCONFIG(TAG, "  proxy bus master: %s", this->proxyBridgeMode.load() ? "Asgard" : "MELCloud");
     }
 
     bool EcodanHeatpump::initialize()
@@ -149,9 +157,12 @@ namespace ecodan
         // Get messages from queue
         while (xQueueReceive(this->rx_message_queue_, &received_message, (TickType_t)0) == pdTRUE) {
             last_response = std::chrono::steady_clock::now();
+            if (this->proxyBridgeMode.load())
+                bridge_on_answer(received_message);
             handle_response(received_message);
             received_message.reset();
         }
+        bridge_loop();
         
         auto now = std::chrono::steady_clock::now();
         if (now - last_response > std::chrono::seconds(60*2))
@@ -164,6 +175,20 @@ namespace ecodan
 
     void EcodanHeatpump::handle_loop()
     {        
+        if (this->proxyBridgeMode.load())
+        {
+            // Asgard master: the sequencer in loop() sends; here we only pace
+            // our status polling (one step per update) and reconnect.
+            static auto last_bridge_attempt = std::chrono::steady_clock::now();
+            if (is_connected()) {
+                bridgeReadDue = true;
+            } else if (uart_ && !bridgeWaiting && std::chrono::steady_clock::now() - last_bridge_attempt > std::chrono::seconds(5)) {
+                last_bridge_attempt = std::chrono::steady_clock::now();
+                bridgeSettling = false;  // a new session starts without a pending settle
+                begin_connect();
+            }
+            return;
+        }
         if (!is_connected() && uart_)
         {
             // We always (re)establish our own connection to the heatpump,

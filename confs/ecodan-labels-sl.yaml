@@ -192,3 +192,9 @@ substitutions:
   oil_return_flow_delta_k: "Povrat olja: Povišanje Pretoka"
   oil_return_low_speed_hours: "Povrat olja: Skupaj Nizki Vrtljaji"
   status_oil_return_active: "Povrat olja: Boost Aktiven"
+
+  # slave / proxy port
+  proxy_master: "Proxy: Bus Master"
+  proxy_master_melcloud: MELCloud master
+  proxy_master_asgard: Asgard master
+  proxy_melcloud_room_target: "Proxy: MELCloud room target"

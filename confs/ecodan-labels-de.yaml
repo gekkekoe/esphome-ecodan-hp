@@ -183,3 +183,9 @@ substitutions:
   oil_return_flow_delta_k: "Ölrückführung: Durchfluss-Anhebung"
   oil_return_low_speed_hours: "Ölrückführung: Std. niedrige Drehzahl ges."
   status_oil_return_active: "Ölrückführung: Boost aktiv"
+
+  # slave / proxy port
+  proxy_master: "Proxy: Bus Master"
+  proxy_master_melcloud: MELCloud master
+  proxy_master_asgard: Asgard master
+  proxy_melcloud_room_target: "Proxy: MELCloud room target"

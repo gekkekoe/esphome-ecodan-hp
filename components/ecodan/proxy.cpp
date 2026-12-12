@@ -7,6 +7,12 @@ namespace ecodan
         this->last_proxy_activity_.store(std::chrono::steady_clock::now());
     } 
 
+    void EcodanHeatpump::set_proxy_bridge_mode(bool bridge) {
+        this->requestedBridgeMode = bridge;
+        if (this->serial_io_task_handle_ == nullptr)
+            this->proxyBridgeMode.store(bridge);  // before setup(): nothing on the bus yet
+    }
+
     bool EcodanHeatpump::proxy_available() {
         auto now = std::chrono::steady_clock::now();
         auto timeout = now - this->last_proxy_activity_.load() > std::chrono::seconds(60);
@@ -66,6 +72,8 @@ namespace ecodan
     {
         if (connected && initialCmdCompleted())
             return true;
+        if (proxyBridgeMode.load())
+            return false;  // Asgard master: only our own session counts
         return proxy_available() && response_cache_.distinct_types() >= 8;
     }
 

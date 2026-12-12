@@ -13,3 +13,27 @@ switch:
     turn_off_action:
       - lambda: |-
           id(ecodan_instance).set_ignore_slave_cmd(false);
+
+# Who is master of the heat pump bus when a slave (MELCloud adapter, procon) is connected.
+# MELCloud master: slave requests pass through, no service code requests of our own.
+# Asgard master: we keep polling, the slave is answered from our cache (bridge).
+select:
+  - platform: template
+    name: ${proxy_master}
+    id: select_proxy_master
+    icon: "mdi:swap-horizontal"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["${proxy_master_melcloud}", "${proxy_master_asgard}"]
+    initial_option: "${proxy_master_melcloud}"
+    on_value:
+      - lambda: |-
+          id(ecodan_instance).set_proxy_bridge_mode(i == 1);
+
+# Asgard master: "<zone>:<target> #<n>" each time MELCloud (the slave) sets a room target
+text_sensor:
+  - platform: ecodan
+    proxy_melcloud_room_target:
+      id: proxy_melcloud_room_target
+      name: ${proxy_melcloud_room_target}

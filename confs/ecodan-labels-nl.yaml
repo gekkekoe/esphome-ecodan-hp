@@ -184,3 +184,9 @@ substitutions:
   oil_return_flow_delta_k: "Oliecirculatie: Debietverhoging"
   oil_return_low_speed_hours: "Oliecirculatie: Totale uren laag"
   status_oil_return_active: "Oliecirculatie: Boost actief"
+
+  # slave / proxy port
+  proxy_master: "Proxy: Bus Master"
+  proxy_master_melcloud: MELCloud master
+  proxy_master_asgard: Asgard master
+  proxy_melcloud_room_target: "Proxy: MELCloud room target"

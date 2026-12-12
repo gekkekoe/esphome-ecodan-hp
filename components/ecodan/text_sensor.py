@@ -38,6 +38,11 @@ CONFIG_SCHEMA = cv.Schema(
             icon="mdi:hvac",
             entity_category=ENTITY_CATEGORY_NONE,
         ),
+        # Asgard master: "<zone>:<target> #<n>" for each slave room target applied
+        cv.Optional("proxy_melcloud_room_target"): text_sensor.text_sensor_schema(
+            icon="mdi:cloud-arrow-down",
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
     }).extend(cv.COMPONENT_SCHEMA)
 
 async def to_code(config):

@@ -86,7 +86,7 @@ namespace ecodan
         slot->valid = true;
     }
 
-    const uint8_t* ResponseCache::lookup(const uint8_t* buffer, uint8_t length, uint8_t* out_length)
+    const uint8_t* ResponseCache::lookup(const uint8_t* buffer, uint8_t length, uint8_t* out_length, uint32_t min_ttl_ms)
     {
         uint8_t type;
         uint16_t sub;
@@ -102,7 +102,8 @@ namespace ecodan
             if (!entry.valid || entry.type != type || entry.sub != sub)
                 continue;
 
-            if (millis() - entry.seen_ms >= ttl_ms(type))
+            const uint32_t ttl = ttl_ms(type) > min_ttl_ms ? ttl_ms(type) : min_ttl_ms;
+            if (millis() - entry.seen_ms >= ttl)
                 break;  // expired: never answer with stale data
 
             hits_++;
