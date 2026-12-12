@@ -21,6 +21,10 @@ inline constexpr size_t LFS_DATA_OFFSET = 64;    // file header is exactly 64 by
 inline constexpr uint32_t LFS_HEADER_PERSIST_MS = 3600000;  // 60 min
 
 inline constexpr size_t LFS_HEAD_REPAIR_SCAN = 90;
+// Ring growth waits for the confirmed boot; see run_deferred_lfs_work_().
+inline constexpr uint32_t LFS_GROW_AFTER_MS    = 120000;
+inline constexpr uint8_t  LFS_GROW_MAX_ATTEMPTS = 3;
+inline constexpr size_t   LFS_GROW_BATCH        = 64;  // records per zero-fill write
 
 // ── Minute record (64 bytes) ──────────────────────────────────────────────────
 struct MinuteRecord {

@@ -2,19 +2,25 @@
 #include "asgard_dashboard.h"
 #include "esphome/core/log.h"
 #include "esphome/core/hal.h"
+#include "esphome/core/defines.h"
 #include "freertos/task.h"
 #include <esp_littlefs.h>
+#include <esp_system.h>
+#include <cerrno>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
+#if defined(USE_ESP32) && defined(USE_OTA_ROLLBACK)
+#include <esp_ota_ops.h>
+#endif
 
 namespace esphome {
 namespace asgard_dashboard {
 
-static const char* const TAG_LFS = "asgard_lfs";
+static const char* const TAG_LFS = "ecodan.trace";
 
 
 // ── Low-level helpers ─────────────────────────────────────────────────────────
@@ -177,32 +183,47 @@ void repair_head(const char* path, size_t max_records,
     ESP_LOGI(TAG_LFS, "LFS: %s bookmark was %zu record(s) stale, head corrected", path, advance);
 }
 
+// errno is only valid right after the failing call.
+static void log_fs_failure(const char* step, const char* path, int code) {
+    ESP_LOGE(TAG_LFS, "LFS: minute-ring %s failed on %s — %s (errno %d), result %d",
+             step, path, strerror(errno), errno, code);
+}
+
 int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max) {
     const std::string bak_path = std::string(path) + LFS_MINUTES_BAK_SUFFIX;
+    const uint32_t t0 = millis();
 
     CircularFileHeader old_hdr{};
     if (!read_file(path, &old_hdr, sizeof(old_hdr)) ||
-        old_hdr.magic != HISTORY_MAGIC || old_hdr.record_size != record_size)
+        old_hdr.magic != HISTORY_MAGIC || old_hdr.record_size != record_size) {
+        ESP_LOGW(TAG_LFS, "LFS: %s is not a readable minute ring (magic=0x%08lx, record_size=%u) — nothing to migrate",
+                 path, (unsigned long)old_hdr.magic, (unsigned)old_hdr.record_size);
         return 0;
-    if (old_hdr.version == HISTORY_VERSION && old_hdr.max_records >= target_max)
+    }
+    if (old_hdr.version == HISTORY_VERSION && old_hdr.max_records >= target_max) {
+        // Already grown; a leftover copy here is only wasted space.
+        if (remove(bak_path.c_str()) == 0)
+            ESP_LOGI(TAG_LFS, "LFS: reclaimed %s left behind by an interrupted migration", bak_path.c_str());
         return 1;
-    if (old_hdr.version != 1 || old_hdr.max_records == 0 || old_hdr.max_records >= target_max)
+    }
+    if (old_hdr.version != 1 || old_hdr.max_records == 0 || old_hdr.max_records >= target_max) {
+        ESP_LOGE(TAG_LFS, "LFS: %s is version %u with %lu slots — not a growable v1 ring, left untouched",
+                 path, (unsigned)old_hdr.version, (unsigned long)old_hdr.max_records);
         return -1;
+    }
+    ESP_LOGI(TAG_LFS, "LFS: growing the minute ring %lu → %lu records (%lu stored)",
+             (unsigned long)old_hdr.max_records, (unsigned long)target_max, (unsigned long)old_hdr.count);
 
+    // A leftover copy means the previous attempt died before its seal.
     CircularFileHeader bak_hdr{};
     if (read_file(bak_path.c_str(), &bak_hdr, sizeof(bak_hdr))) {
-        CircularFileHeader cur{};
-        const bool sealed_or_live =
-            read_file(path, &cur, sizeof(cur)) && cur.magic == HISTORY_MAGIC &&
-            cur.version == HISTORY_VERSION && cur.max_records == target_max &&
-            (cur.count > 0 || bak_hdr.count == 0);
-        if (sealed_or_live) {
-            remove(bak_path.c_str());
-            ESP_LOGI(TAG_LFS, "LFS: finished an interrupted ring migration");
-            return 2;
-        }
+        ESP_LOGW(TAG_LFS, "LFS: resuming an interrupted migration from %s (%lu records)",
+                 bak_path.c_str(), (unsigned long)bak_hdr.count);
         remove(path);
-        if (rename(bak_path.c_str(), path) != 0) return -7;
+        if (rename(bak_path.c_str(), path) != 0) {
+            log_fs_failure("restore", bak_path.c_str(), -7);
+            return -7;
+        }
         old_hdr = bak_hdr;
     }
 
@@ -220,26 +241,34 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
         return -2;
     }
 
-    if (rename(path, bak_path.c_str()) != 0) return -3;
+    if (rename(path, bak_path.c_str()) != 0) {
+        log_fs_failure("rename", path, -3);
+        return -3;
+    }
 
     int res = -6;
     bool ok = false;
     FILE* out = fopen(path, "wb");
-    if (out) {
+    if (!out) {
+        log_fs_failure("create", path, -6);
+    } else {
         CircularFileHeader nhdr{};
         nhdr.magic       = HISTORY_MAGIC;
         nhdr.version     = HISTORY_VERSION;
         nhdr.record_size = record_size;
         nhdr.max_records = target_max;
         ok = fwrite(&nhdr, sizeof(nhdr), 1, out) == 1;
+        if (!ok) log_fs_failure("header write", path, -6);
         fclose(out);
     }
 
+    size_t copied = 0;
     if (ok) {
         res = -4;
         FILE* in = fopen(bak_path.c_str(), "rb");
         out = fopen(path, "r+b");
         if (!in || !out) {
+            log_fs_failure("open for copy", in ? path : bak_path.c_str(), -4);
             ok = false;
         } else {
             const uint32_t old_max = old_hdr.max_records;
@@ -247,26 +276,40 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
             const size_t run1   = std::min(count, (size_t)old_max - oldest);
             const size_t CHUNK  = 128;
             std::vector<uint8_t> buf(CHUNK * record_size);
-            size_t done = 0;
             auto copy_run = [&](size_t src_pos, size_t n) -> bool {
                 while (n > 0) {
                     const size_t chunk = std::min(n, CHUNK);
                     if (fseek(in,  (long)(LFS_DATA_OFFSET + src_pos * record_size), SEEK_SET) != 0 ||
                         fread(buf.data(), record_size, chunk, in) != chunk ||
-                        fseek(out, (long)(LFS_DATA_OFFSET + done * record_size), SEEK_SET) != 0 ||
+                        fseek(out, (long)(LFS_DATA_OFFSET + copied * record_size), SEEK_SET) != 0 ||
                         fwrite(buf.data(), record_size, chunk, out) != chunk) {
                         return false;
                     }
-                    done += chunk; src_pos += chunk; n -= chunk;
+                    copied += chunk; src_pos += chunk; n -= chunk;
                     vTaskDelay(pdMS_TO_TICKS(2));
                 }
                 return true;
             };
             ok = copy_run(oldest, run1) && copy_run(0, count - run1);
+            if (!ok)
+                ESP_LOGE(TAG_LFS, "LFS: minute-ring copy stopped after %zu of %zu records", copied, count);
+
+            // Batched zero writes: littlefs fills a past-EOF gap one byte per write.
             if (ok) {
-                std::vector<uint8_t> zero(record_size, 0);
-                ok = fseek(out, (long)(LFS_DATA_OFFSET + (target_max - 1) * record_size), SEEK_SET) == 0 &&
-                     fwrite(zero.data(), record_size, 1, out) == 1;
+                std::vector<uint8_t> zeros(LFS_GROW_BATCH * record_size, 0);
+                size_t remaining = target_max - copied;
+                // Seek explicitly: without a carry-over the handle is still at offset 0.
+                ok = fseek(out, (long)(LFS_DATA_OFFSET + copied * record_size), SEEK_SET) == 0;
+                if (!ok) log_fs_failure("seek for grow", path, -4);
+                while (ok && remaining > 0) {
+                    const size_t chunk = std::min(remaining, LFS_GROW_BATCH);
+                    if (fwrite(zeros.data(), record_size, chunk, out) != chunk) {
+                        log_fs_failure("grow", path, -4);
+                        ok = false;
+                    }
+                    remaining -= chunk;
+                    vTaskDelay(pdMS_TO_TICKS(2));
+                }
             }
             if (ok) fflush(out);
             fclose(in);
@@ -275,8 +318,9 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
     }
     if (!ok) {
         remove(path);
-        rename(bak_path.c_str(), path);
-        ESP_LOGE(TAG_LFS, "LFS: minute-ring migration failed — old ring restored");
+        if (rename(bak_path.c_str(), path) != 0)
+            log_fs_failure("restore after failure", bak_path.c_str(), res);
+        ESP_LOGE(TAG_LFS, "LFS: minute-ring migration failed (result %d) — old ring restored", res);
         return res;
     }
 
@@ -289,17 +333,21 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
     }
     if (!sealed) {
         remove(path);
-        rename(bak_path.c_str(), path);
+        if (rename(bak_path.c_str(), path) != 0)
+            log_fs_failure("restore after seal failure", bak_path.c_str(), -5);
         ESP_LOGE(TAG_LFS, "LFS: minute-ring seal failed — old ring restored");
         return -5;
     }
     remove(bak_path.c_str());
-    ESP_LOGI(TAG_LFS, "LFS: minute ring grew %lu → %lu records (%zu carried over)",
-             (unsigned long)old_hdr.max_records, (unsigned long)target_max, count);
+    ESP_LOGI(TAG_LFS, "LFS: minute ring grew %lu → %lu records (%zu carried over) in %lu ms",
+             (unsigned long)old_hdr.max_records, (unsigned long)target_max, count,
+             (unsigned long)(millis() - t0));
     return 3;
 }
 
 } // namespace lfs_helper
+
+static void log_ota_boot_state();
 
 // ── LittleFS mount + file initialisation ─────────────────────────────────────
 void EcodanDashboard::setup_lfs() {
@@ -325,12 +373,6 @@ void EcodanDashboard::setup_lfs() {
     }
     this->lfs_mounted_ = true;
 
-    if (remove("/lfs/history_hour.bin") == 0) {
-        ESP_LOGI(TAG_LFS, "LFS: reclaimed the retired hourly archive");
-    }
-
-    lfs_helper::migrate_v1_to_v2(LFS_MINUTES_PATH, sizeof(MinuteRecord), MAX_MINUTES);
-
     lfs_helper::init_circular_file(LFS_MINUTES_PATH, sizeof(MinuteRecord),
                                    MAX_MINUTES, history_max_, history_head_, history_count_);
 
@@ -344,6 +386,105 @@ void EcodanDashboard::setup_lfs() {
                                    MAX_DAILY, daily_max_, daily_head_, daily_count_);
     lfs_helper::repair_head(LFS_DAILY_PATH, daily_max_, daily_head_, daily_count_);
 
+    // Deferred to lfs_task_: an upgrade must never roll back over the growth.
+    this->lfs_boot_ms_ = millis();
+    this->lfs_deferred_pending_ = true;
+
+    if (history_max_ < MAX_MINUTES)
+        ESP_LOGI(TAG_LFS, "LFS: minute ring is still %zu of %zu records — it grows %lu s after boot",
+                 history_max_, MAX_MINUTES, (unsigned long)(LFS_GROW_AFTER_MS / 1000));
+
+    log_ota_boot_state();
+}
+
+// OTA image state at boot, so a rollback can be read from the log.
+static void log_ota_boot_state() {
+#if defined(USE_ESP32) && defined(USE_OTA_ROLLBACK)
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    if (running == nullptr) return;
+    esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+    const esp_err_t err = esp_ota_get_state_partition(running, &state);
+    if (err != ESP_OK) {
+        ESP_LOGI(TAG_LFS, "Boot: running '%s', no OTA image state (%s) — nothing pending, no rollback armed",
+                 running->label, esp_err_to_name(err));
+        return;
+    }
+    const char* name = "unknown";
+    switch (state) {
+        case ESP_OTA_IMG_NEW:            name = "new"; break;
+        case ESP_OTA_IMG_PENDING_VERIFY: name = "pending verify"; break;
+        case ESP_OTA_IMG_VALID:          name = "confirmed"; break;
+        case ESP_OTA_IMG_INVALID:        name = "invalid"; break;
+        case ESP_OTA_IMG_ABORTED:        name = "aborted by the bootloader after a failed first boot"; break;
+        case ESP_OTA_IMG_UNDEFINED:      name = "undefined (rollback not armed)"; break;
+    }
+    const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
+    ESP_LOGI(TAG_LFS, "Boot: running '%s', next OTA slot '%s', image %s%s",
+             running->label, next ? next->label : "none", name,
+             state == ESP_OTA_IMG_PENDING_VERIFY
+                 ? " — any reboot now rolls back to the previous image until the boot is confirmed" : "");
+#else
+    ESP_LOGI(TAG_LFS, "Boot: this build has no OTA rollback to wait for");
+#endif
+}
+
+// ── Work deferred out of setup() (see setup_lfs) ─────────────────────────────
+// Runs on lfs_task_, which is not on the task watchdog.
+void EcodanDashboard::run_deferred_lfs_work_() {
+    if (!this->lfs_deferred_pending_) return;
+    if (millis() - this->lfs_boot_ms_ < LFS_GROW_AFTER_MS) return;
+
+    if (!this->lfs_hourly_reclaimed_) {
+        this->lfs_hourly_reclaimed_ = true;
+        if (remove("/lfs/history_hour.bin") == 0)
+            ESP_LOGI(TAG_LFS, "LFS: reclaimed the retired hourly archive");
+    }
+
+    const uint32_t t0 = millis();
+    const uint32_t heap_before = esp_get_free_heap_size();
+    const int res = lfs_helper::migrate_v1_to_v2(LFS_MINUTES_PATH, sizeof(MinuteRecord), MAX_MINUTES);
+
+    if (res == 2 || res == 3) {
+        // Adopt the geometry under the append mutex; RAM-buffered records ride on the end.
+        CircularFileHeader hdr{};
+        if (!lfs_helper::read_file(LFS_MINUTES_PATH, &hdr, sizeof(hdr))) {
+            ESP_LOGE(TAG_LFS, "LFS: ring grew but its header cannot be read — geometry still the old one, retrying");
+        } else if (this->history_mutex_ == NULL ||
+                   xSemaphoreTake(this->history_mutex_, pdMS_TO_TICKS(500)) != pdTRUE) {
+            ESP_LOGE(TAG_LFS, "LFS: history_mutex_ busy while adopting the grown ring — retrying");
+        } else {
+            const size_t buffered = this->lfs_write_buf_count_;
+            this->history_max_   = hdr.max_records;
+            this->history_head_  = (hdr.head + buffered) % this->history_max_;
+            this->history_count_ = std::min((size_t)hdr.count + buffered, this->history_max_);
+            xSemaphoreGive(this->history_mutex_);
+            this->lfs_deferred_pending_ = false;
+            ESP_LOGI(TAG_LFS, "LFS: %lu days of minute history active (%zu records, head=%zu) — %lu ms, heap %lu → %lu",
+                     (unsigned long)(this->history_max_ / 1440), this->history_count_, this->history_head_,
+                     (unsigned long)(millis() - t0), (unsigned long)heap_before,
+                     (unsigned long)esp_get_free_heap_size());
+        }
+        // The file has grown, so keep retrying until the RAM geometry matches it.
+        return;
+    } else if (res == 0 || res == 1) {
+        this->lfs_deferred_pending_ = false;   // nothing to do, or already grown
+        return;
+    } else if (res == -1) {
+        this->lfs_deferred_pending_ = false;   // not a v1 ring; retrying cannot change that
+        ESP_LOGE(TAG_LFS, "LFS: minute history stays at %zu records — the 30-day archive is NOT active",
+                 this->history_max_);
+        return;
+    }
+
+    // Usually transient: retry a few times, then give up once.
+    if (++this->lfs_grow_attempts_ >= LFS_GROW_MAX_ATTEMPTS) {
+        this->lfs_deferred_pending_ = false;
+        ESP_LOGE(TAG_LFS, "LFS: minute-ring growth abandoned after %u attempts (last result %d) — history stays at %zu records",
+                 (unsigned)this->lfs_grow_attempts_, res, this->history_max_);
+    } else {
+        ESP_LOGW(TAG_LFS, "LFS: minute-ring growth deferred again (result %d, attempt %u of %u)",
+                 res, (unsigned)this->lfs_grow_attempts_, (unsigned)LFS_GROW_MAX_ATTEMPTS);
+    }
 }
 
 // ── History flush task (minute records) ──────────────────────────────────────
@@ -355,7 +496,11 @@ void EcodanDashboard::lfs_task_(void* arg) {
     auto local_snap = std::make_unique<MinuteRecord[]>(LFS_FLUSH_COUNT);
 
     while (true) {
-        if (xSemaphoreTake(self->lfs_trigger_, portMAX_DELAY) != pdTRUE) continue;
+        // 2 s wait so the deferred boot work can run between flushes.
+        if (xSemaphoreTake(self->lfs_trigger_, pdMS_TO_TICKS(2000)) != pdTRUE) {
+            self->run_deferred_lfs_work_();
+            continue;
+        }
 
         // Snapshot the flush parameters under history_mutex_ to avoid a race
         // with record_history_() on the main task: it updates these shared fields

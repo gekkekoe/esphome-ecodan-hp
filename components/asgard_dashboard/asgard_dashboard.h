@@ -615,12 +615,18 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
 
 
   void setup_lfs();
+  // Ring growth and retired-archive reclaim, deferred to lfs_task_.
+  void run_deferred_lfs_work_();
   static void lfs_task_(void* arg);
 
   TaskHandle_t      lfs_task_handle_{nullptr};
   SemaphoreHandle_t lfs_trigger_{nullptr};
 
   bool              lfs_mounted_{false}; 
+  bool              lfs_deferred_pending_{false};
+  bool              lfs_hourly_reclaimed_{false};
+  uint32_t          lfs_boot_ms_{0};
+  uint8_t           lfs_grow_attempts_{0};
 
   // ── Snapshot (thread-safe sensor cache) ──────────────────────────────────
 
