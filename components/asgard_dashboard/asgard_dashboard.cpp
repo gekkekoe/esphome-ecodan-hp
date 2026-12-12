@@ -1141,9 +1141,9 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   // Storage diagnosis, so a report says what is wrong instead of "not mounted".
   {
     int wl = snprintf(buf.data() + off, space_left(),
-                      "\"fw_built\":\"%s\",\"lfs_mounted\":%s,\"lfs_reason\":\"%s\",\"flash\":\"%lu MB\",",
+                      "\"fw_built\":\"%s\",\"lfs_mounted\":%s,\"lfs_reason\":\"%s\",\"flash\":\"%lu MB\",\"flash_chip\":\"%lu MB\",",
                       __DATE__ " " __TIME__, this->lfs_mounted_ ? "true" : "false", this->lfs_reason_,
-                      (unsigned long)(this->lfs_flash_size_ >> 20));
+                      (unsigned long)(this->lfs_flash_size_ >> 20), (unsigned long)(this->lfs_flash_chip_ >> 20));
     safe_add_offset(wl);
     int wp = snprintf(buf.data() + off, space_left(),
                       "\"lfs_row\":\"0x%lx + %lu KB\",\"lfs_used\":\"%s0x%lx + %lu KB\",",

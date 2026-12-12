@@ -643,6 +643,8 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   uint32_t          lfs_used_addr_{0};   // the partition history really mounted on
   uint32_t          lfs_used_size_{0};
   uint32_t          lfs_flash_size_{0};
+  uint32_t          lfs_flash_chip_{0};   // what the chip really holds, vs what we may address
+
   bool              lfs_reserved_{false};  // that area is the csv's, not a table row
   char              lfs_reason_[176]{"history storage is not mounted"};  // what a user can paste
 

@@ -389,9 +389,12 @@ static void log_partition_table() {
 static const esp_partition_t* claim_reserved_history(char* why, size_t n) {
     log_partition_table();
 
-    uint32_t flash_size = 0;
+    uint32_t flash_size = 0, chip_size = 0;
+    esp_flash_get_physical_size(nullptr, &chip_size);
     if (esp_flash_get_size(nullptr, &flash_size) != ESP_OK || flash_size <= LFS_RESERVED_OFFSET) {
-        snprintf(why, n, "flash holds nothing above 0x%lx", (unsigned long)LFS_RESERVED_OFFSET);
+        snprintf(why, n, "addressable %lu MB of a %lu MB chip, nothing above 0x%lx",
+                 (unsigned long)(flash_size >> 20), (unsigned long)(chip_size >> 20),
+                 (unsigned long)LFS_RESERVED_OFFSET);
         ESP_LOGE(TAG_LFS, "LFS: no history partition and %s — history stays off", why);
         return nullptr;
     }
@@ -437,6 +440,8 @@ static bool mount_history(const esp_partition_t* part) {
 // ── LittleFS mount + file initialisation ─────────────────────────────────────
 void EcodanDashboard::setup_lfs() {
     esp_flash_get_size(nullptr, &this->lfs_flash_size_);
+    esp_flash_get_physical_size(nullptr, &this->lfs_flash_chip_);
+
     const esp_partition_t* row = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "history");
     if (row != nullptr) {
         this->lfs_row_addr_ = row->address;
