@@ -65,6 +65,15 @@ namespace ecodan
 
     void EcodanHeatpump::handle_get_response(Message& res)
     {
+        // A slave request we forwarded is answered by this same response: retire
+        // its slot, otherwise it keeps re-asking a question already answered.
+        if (!cmdQueue.empty()) {
+            auto& head = cmdQueue.front();
+            if (head.last_sent_time != 0 && head.message.type() != MsgType::SET_CMD &&
+                head.message.payload_type<uint8_t>() == res.payload_type<uint8_t>())
+                cmdQueue.pop_front();
+        }
+
         switch (res.payload_type<GetType>())
         {
         case GetType::SERVICE_REQUEST_CODE:
@@ -559,7 +568,8 @@ namespace ecodan
     {
         //ESP_LOGW(TAG, res.debug_dump_packet().c_str());
         if (!cmdQueue.empty())
-            cmdQueue.pop();
+            cmdQueue.pop_front();
+
 
         if (res.type() != MsgType::SET_RES)
         {

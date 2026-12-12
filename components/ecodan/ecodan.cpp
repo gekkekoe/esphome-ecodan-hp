@@ -11,6 +11,12 @@ namespace ecodan
             ESP_LOGE(TAG, "Could not create rx_message_queue");
         }
 
+        // slave requests routed to the main-loop sequencer (single bus owner)
+        this->proxy_msg_queue_ = xQueueCreate(6, sizeof(Message));
+        if (this->proxy_msg_queue_ == nullptr) {
+            ESP_LOGE(TAG, "Could not create proxy_msg_queue");
+        }
+
         // write mutex uart tx
         this->uart_tx_mutex_ = xSemaphoreCreateMutex();
         if (this->uart_tx_mutex_ == nullptr) {
@@ -150,6 +156,13 @@ namespace ecodan
         while (xQueueReceive(this->rx_message_queue_, &received_message, (TickType_t)0) == pdTRUE) {
             last_response = std::chrono::steady_clock::now();
             handle_response(received_message);
+            received_message.reset();
+        }
+
+        // Slave requests parked by the serial task: run them through our own
+        // queues here so the main loop stays the only sender to the FTC.
+        while (xQueueReceive(this->proxy_msg_queue_, &received_message, (TickType_t)0) == pdTRUE) {
+            handle_proxy_message(received_message);
             received_message.reset();
         }
         

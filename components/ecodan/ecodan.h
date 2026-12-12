@@ -5,7 +5,7 @@
 #include <chrono>
 #include <optional>
 #include <atomic>
-#include <queue>
+#include <deque>
 
 #include "esphome.h"
 #include "esphome/core/component.h"
@@ -38,7 +38,8 @@ namespace ecodan
     struct QueuedCommand {
         Message message;
         int retries = 0;
-        unsigned long last_sent_time = 0; 
+        unsigned long last_sent_time = 0;
+        int max_retries = 30;   // slave frames give up long before our own polling
     };
 
     class EcodanHeatpump : public PollingComponent {
@@ -147,7 +148,7 @@ namespace ecodan
         uint8_t activeRequestCodeRetries = 0;
 
         std::optional<CONTROLLER_FLAG> serverControlFlagBeforeLockout = {};
-        std::queue<QueuedCommand> cmdQueue;
+        std::deque<QueuedCommand> cmdQueue;
 
         std::atomic<std::chrono::steady_clock::time_point> last_proxy_activity_;
 
@@ -163,6 +164,7 @@ namespace ecodan
         std::atomic<bool> io_pause_{false};
         std::atomic<bool> io_paused_ack_{false};
         QueueHandle_t rx_message_queue_ = nullptr;
+        QueueHandle_t proxy_msg_queue_ = nullptr;
         SemaphoreHandle_t uart_tx_mutex_ = nullptr;
 
         void on_shutdown() override;
@@ -178,7 +180,8 @@ namespace ecodan
             // Commands queued for the closed session are dead weight: their
             // acks can never arrive, so drop them instead of burning retries.
             while (!cmdQueue.empty())
-                cmdQueue.pop();
+                cmdQueue.pop_front();
+
             disconnect();
         };
         bool initialCmdCompleted() { return initialCount == 3; };
@@ -202,6 +205,8 @@ namespace ecodan
         void serial_io_task();
         void process_serial_byte(uint8_t byte, Message& buffer, bool is_proxy_message);
         void write_proxy_spaced(const uint8_t *data, size_t len);
+        bool enqueue_proxy_msg(Message& msg);
+        void handle_proxy_message(Message& msg);
         
         static void serial_io_task_trampoline(void *arg) {
             static_cast<EcodanHeatpump*>(arg)->serial_io_task();

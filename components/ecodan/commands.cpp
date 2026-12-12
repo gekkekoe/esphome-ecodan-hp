@@ -183,6 +183,7 @@ namespace ecodan
             cmd[10] = value;
         }
 
+        ESP_LOGD(TAG, "controller SET flag=0x%02X on=%d queued", static_cast<uint8_t>(flag), (int)on);
         //ESP_LOGW(TAG, cmd.debug_dump_packet().c_str());
         schedule_cmd(cmd);
     }
@@ -201,7 +202,7 @@ namespace ecodan
 
     bool EcodanHeatpump::schedule_cmd(Message& cmd)
     {   
-        cmdQueue.emplace(QueuedCommand{std::move(cmd), 0, 0});
+        cmdQueue.push_back(QueuedCommand{std::move(cmd), 0, 0});
         return dispatch_next_cmd();
     }
 
@@ -355,19 +356,19 @@ namespace ecodan
         
         QueuedCommand& pending_cmd = cmdQueue.front();
         const unsigned long CMD_TIMEOUT_MS = 1000;
-        const uint8_t MAX_RETRIES = 30;
         if (pending_cmd.last_sent_time != 0 && (millis() - pending_cmd.last_sent_time < CMD_TIMEOUT_MS)) {
             return true;
         }
-        if (pending_cmd.retries >= MAX_RETRIES) {
-            ESP_LOGE(TAG, "Command failed after %d retries. Discarding.", MAX_RETRIES);
-            cmdQueue.pop();
+        if (pending_cmd.retries >= pending_cmd.max_retries) {
+            ESP_LOGE(TAG, "Command failed after %d retries. Discarding.", pending_cmd.max_retries);
+            cmdQueue.pop_front();
             return true;
         }
 
         if (pending_cmd.last_sent_time != 0) {
-            ESP_LOGW(TAG, "Command timed out. Retrying (attempt %d/%d)...[%d]", pending_cmd.retries + 1, MAX_RETRIES, cmdQueue.size());
+            ESP_LOGW(TAG, "Command timed out. Retrying (attempt %d/%d)...[%d]", pending_cmd.retries + 1, pending_cmd.max_retries, cmdQueue.size());
         }
+
 
         if (!serial_tx(pending_cmd.message)) {
             ESP_LOGE(TAG, "Failed to send command to serial.");
