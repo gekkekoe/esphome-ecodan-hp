@@ -48,9 +48,11 @@ namespace ecodan
     {
 
         Message cmd{MsgType::SET_CMD, SetType::BASIC_SETTINGS};
-        
+
+        Status::HpMode zone_mode = (zone == Zone::ZONE_2) ? status.HeatingCoolingModeZone2
+                                                          : status.HeatingCoolingMode;
         uint8_t flag = 0;
-        switch (status.HeatingCoolingMode)
+        switch (zone_mode)
         {
         case Status::HpMode::HEAT_FLOW_TEMP:
         case Status::HpMode::HEAT_ROOM_TEMP:
@@ -77,7 +79,6 @@ namespace ecodan
             cmd[7] = flag;
             cmd.set_float16(newTemp, 12);
         }
-        
         // ESP_LOGW(TAG, cmd.debug_dump_packet().c_str());
         schedule_cmd(cmd);
     }
