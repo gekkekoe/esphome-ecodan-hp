@@ -1138,6 +1138,21 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_n("vt_input_z1", snap.vt_input_z1);   p_n("vt_input_z2", snap.vt_input_z2);
   p_n("vt_left_z1", snap.vt_left_z1);     p_n("vt_left_z2", snap.vt_left_z2);
 
+  // Storage diagnosis, so a report says what is wrong instead of "not mounted".
+  {
+    int wl = snprintf(buf.data() + off, space_left(),
+                      "\"fw_built\":\"%s\",\"lfs_mounted\":%s,\"lfs_reason\":\"%s\",\"flash\":\"%lu MB\",",
+                      __DATE__ " " __TIME__, this->lfs_mounted_ ? "true" : "false", this->lfs_reason_,
+                      (unsigned long)(this->lfs_flash_size_ >> 20));
+    safe_add_offset(wl);
+    int wp = snprintf(buf.data() + off, space_left(),
+                      "\"lfs_row\":\"0x%lx + %lu KB\",\"lfs_used\":\"%s0x%lx + %lu KB\",",
+                      (unsigned long)this->lfs_row_addr_, (unsigned long)(this->lfs_row_size_ / 1024),
+                      this->lfs_reserved_ ? "reserved " : "",
+                      (unsigned long)this->lfs_used_addr_, (unsigned long)(this->lfs_used_size_ / 1024));
+    safe_add_offset(wp);
+  }
+
   int w6 = snprintf(buf.data() + off, space_left(), "\"local_ip\":\"%s\",\"_uptime_ms\":%lu}", snap.local_ip, (unsigned long)millis());
   safe_add_offset(w6);
   
@@ -1449,7 +1464,7 @@ void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
   httpd_req_t *req = *request;
 
   if (!this->lfs_mounted_) {
-    send_error_json_(req, "503 Service Unavailable", "history storage is not mounted");
+    send_error_json_(req, "503 Service Unavailable", this->lfs_reason_);
     return;
   }
 

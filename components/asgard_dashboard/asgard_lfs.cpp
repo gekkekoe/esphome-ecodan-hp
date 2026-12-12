@@ -386,20 +386,21 @@ static void log_partition_table() {
 }
 
 // An OTA never rewrites the table at 0x8000, so old-table devices still lack the row: claim the area the csv names.
-static const esp_partition_t* claim_reserved_history() {
+static const esp_partition_t* claim_reserved_history(char* why, size_t n) {
     log_partition_table();
 
     uint32_t flash_size = 0;
     if (esp_flash_get_size(nullptr, &flash_size) != ESP_OK || flash_size <= LFS_RESERVED_OFFSET) {
-        ESP_LOGE(TAG_LFS, "LFS: no history partition and no flash above 0x%lx — history stays off",
-                 (unsigned long)LFS_RESERVED_OFFSET);
+        snprintf(why, n, "flash holds nothing above 0x%lx", (unsigned long)LFS_RESERVED_OFFSET);
+        ESP_LOGE(TAG_LFS, "LFS: no history partition and %s — history stays off", why);
         return nullptr;
     }
     const uint32_t spare = flash_size - LFS_RESERVED_OFFSET;
     if (spare < LFS_RESERVED_MIN) {
-        ESP_LOGE(TAG_LFS, "LFS: only %lu KB above 0x%lx — too little for a minute archive (needs %lu KB)",
+        snprintf(why, n, "only %lu KB free above 0x%lx, needs %lu KB",
                  (unsigned long)(spare / 1024), (unsigned long)LFS_RESERVED_OFFSET,
                  (unsigned long)(LFS_RESERVED_MIN / 1024));
+        ESP_LOGE(TAG_LFS, "LFS: %s — history stays off", why);
         return nullptr;
     }
 
@@ -408,6 +409,7 @@ static const esp_partition_t* claim_reserved_history() {
                                 std::min(LFS_RESERVED_SIZE, spare), "history",
                                 ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, &reserved);
     if (err != ESP_OK || reserved == nullptr) {
+        snprintf(why, n, "refused (%s): overlaps a partition", esp_err_to_name(err));
         ESP_LOGE(TAG_LFS, "LFS: 0x%lx could not be claimed for history — %s",
                  (unsigned long)LFS_RESERVED_OFFSET, esp_err_to_name(err));
         return nullptr;
@@ -434,25 +436,52 @@ static bool mount_history(const esp_partition_t* part) {
 
 // ── LittleFS mount + file initialisation ─────────────────────────────────────
 void EcodanDashboard::setup_lfs() {
-    const esp_partition_t* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "history");
+    esp_flash_get_size(nullptr, &this->lfs_flash_size_);
+    const esp_partition_t* row = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "history");
+    if (row != nullptr) {
+        this->lfs_row_addr_ = row->address;
+        this->lfs_row_size_ = row->size;
+    }
+
+    char why[64] = {};
+    const esp_partition_t* part = row;
     bool claimed = false;
     if (part == nullptr) {
         ESP_LOGE(TAG_LFS, "Partition 'history' NOT FOUND in the table — claiming the reserved area instead");
-        part   = claim_reserved_history();
+        part    = claim_reserved_history(why, sizeof(why));
         claimed = part != nullptr;
     }
 
+    const esp_partition_t* mounted = nullptr;
     // A row that will not mount even after formatting is the second case worth saving.
     if (part != nullptr && mount_history(part)) {
-        this->lfs_mounted_ = true;
+        mounted = part;
     } else if (!claimed) {
-        const esp_partition_t* reserved = claim_reserved_history();
-        if (reserved != nullptr && mount_history(reserved)) this->lfs_mounted_ = true;
+        why[0] = '\0';
+        const esp_partition_t* reserved = claim_reserved_history(why, sizeof(why));
+        if (reserved != nullptr && mount_history(reserved)) mounted = reserved;
     }
-    if (!this->lfs_mounted_) {
-        ESP_LOGE(TAG_LFS, "LFS is disabled: nothing to mount history on.");
+
+    if (mounted == nullptr) {
+        if (row == nullptr)
+            snprintf(this->lfs_reason_, sizeof(this->lfs_reason_),
+                     "no history row in the partition table; reserved 0x%lx %s",
+                     (unsigned long)LFS_RESERVED_OFFSET, why[0] ? why : "not attempted");
+        else
+            snprintf(this->lfs_reason_, sizeof(this->lfs_reason_),
+                     "history row 0x%lx (%lu KB) will not mount, reserved 0x%lx %s",
+                     (unsigned long)this->lfs_row_addr_, (unsigned long)(this->lfs_row_size_ / 1024),
+                     (unsigned long)LFS_RESERVED_OFFSET, why[0] ? why : "not attempted");
+        ESP_LOGE(TAG_LFS, "LFS disabled: %s", this->lfs_reason_);
         return;
     }
+    this->lfs_mounted_   = true;
+    this->lfs_used_addr_ = mounted->address;
+    this->lfs_used_size_ = mounted->size;
+    this->lfs_reserved_  = (mounted != row);
+    snprintf(this->lfs_reason_, sizeof(this->lfs_reason_), "history on %s 0x%lx (%lu KB)",
+             this->lfs_reserved_ ? "reserved area" : "table row",
+             (unsigned long)mounted->address, (unsigned long)(mounted->size / 1024));
 
     // Only a power cut between the two renames of a restore leaves the predecessor behind.
     {
@@ -734,7 +763,7 @@ bool EcodanDashboard::begin_minute_import_() {
         return false;
     };
 
-    if (!this->lfs_mounted_)        return refuse("the history partition is not mounted");
+    if (!this->lfs_mounted_)        return refuse(this->lfs_reason_);
     if (this->history_max_ == 0)    return refuse("the minute ring is not initialised");
     if (!lfs_helper::minute_dump_header_ok(imp.hdr))
         return refuse("the file is not an Asgard minute backup");
