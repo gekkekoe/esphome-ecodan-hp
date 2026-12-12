@@ -3675,6 +3675,8 @@ function showToast(msg, isError=false) {
 let eventSource = null;
 let isPaused = false;
 let logBuffer = [];
+const MAX_LOG_LINES = 5000;
+const MAX_LOG_ROWS = 500;
 const logContainer = document.getElementById('logs-container');
 const statusDiv = document.getElementById('log-status');
 const ansiRegex = /\x1B\[[0-9;]*[mK]/g;
@@ -3735,14 +3737,16 @@ function appendLogLine(text, cssClass) {
   const timeStr = new Date().toLocaleTimeString([], { hour12: false });
   
   logBuffer.push(`[${timeStr}] ${text}`);
+  if (logBuffer.length > MAX_LOG_LINES) {
+    logBuffer.splice(0, logBuffer.length - MAX_LOG_LINES);
+  }
   const row = document.createElement('div');
   row.className = 'log-entry ' + cssClass;
   row.innerHTML = `<span class="time-tag">${timeStr}</span><span>${text}</span>`;
   logContainer.appendChild(row);
   logContainer.scrollTop = logContainer.scrollHeight;
-  if (logContainer.childElementCount > 500) {
+  if (logContainer.childElementCount > MAX_LOG_ROWS) {
     logContainer.removeChild(logContainer.firstChild);
-    logBuffer.shift();
   }
 }
 
