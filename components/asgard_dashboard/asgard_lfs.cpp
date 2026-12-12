@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <sys/stat.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -181,6 +182,27 @@ void repair_head(const char* path, size_t max_records,
         if (count > max_records) count = max_records;
     }
     ESP_LOGI(TAG_LFS, "LFS: %s bookmark was %zu record(s) stale, head corrected", path, advance);
+}
+
+// ── Minute dump container ────────────────────────────────────────────────────
+// Records oldest-first behind the ring's own header; magic, version and record
+// size are shared with any 64-byte archive, so the stamp and head == count say
+// what the file actually is.
+void tag_minute_dump(CircularFileHeader& hdr) {
+    uint32_t tag = MINUTE_DUMP_TAG;
+    memcpy(hdr.reserved, &tag, sizeof(tag));
+}
+
+bool minute_dump_header_ok(const CircularFileHeader& hdr) {
+    uint32_t tag = 0;
+    memcpy(&tag, hdr.reserved, sizeof(tag));
+    return tag == MINUTE_DUMP_TAG &&
+           hdr.magic == HISTORY_MAGIC &&
+           hdr.version == HISTORY_VERSION &&
+           hdr.record_size == sizeof(MinuteRecord) &&
+           hdr.max_records > 0 && hdr.max_records <= MAX_MINUTES &&
+           hdr.count > 0 && hdr.count <= hdr.max_records &&
+           hdr.head == hdr.count;
 }
 
 // errno is only valid right after the failing call.
@@ -373,6 +395,21 @@ void EcodanDashboard::setup_lfs() {
     }
     this->lfs_mounted_ = true;
 
+    // A restore renames the ring aside and the restored archive in; only a power
+    // cut between those two renames leaves the predecessor behind.
+    {
+        struct stat st {};
+        if (stat(LFS_MINUTES_OLD_PATH, &st) == 0) {
+            if (stat(LFS_MINUTES_PATH, &st) != 0) {
+                rename(LFS_MINUTES_OLD_PATH, LFS_MINUTES_PATH);
+                ESP_LOGW(TAG_LFS, "LFS: a restore was interrupted — the previous ring is back");
+            } else {
+                remove(LFS_MINUTES_OLD_PATH);
+                ESP_LOGW(TAG_LFS, "LFS: dropped the ring a finished restore left behind");
+            }
+        }
+    }
+
     lfs_helper::init_circular_file(LFS_MINUTES_PATH, sizeof(MinuteRecord),
                                    MAX_MINUTES, history_max_, history_head_, history_count_);
 
@@ -502,15 +539,20 @@ void EcodanDashboard::lfs_task_(void* arg) {
             continue;
         }
 
+        // The ring's only writer carries out a requested restore.
+        if (self->minute_import_.apply_requested) self->apply_minute_import_();
+
         // Snapshot the flush parameters under history_mutex_ to avoid a race
         // with record_history_() on the main task: it updates these shared fields
         // every LFS_FLUSH_COUNT minutes, potentially before we finish the write.
         size_t pos   = 0;
         size_t count = 0;
+        uint32_t snap_gen = 0;
         if (self->history_mutex_ != NULL &&
             xSemaphoreTake(self->history_mutex_, pdMS_TO_TICKS(100)) == pdTRUE) {
             pos   = self->lfs_flush_write_pos_;
             count = self->lfs_flush_snap_count_;
+            snap_gen = self->lfs_flush_gen_;
             if (count > 0)
                 memcpy(local_snap.get(), self->lfs_flush_snap_, count * sizeof(MinuteRecord));
             xSemaphoreGive(self->history_mutex_);
@@ -533,6 +575,12 @@ void EcodanDashboard::lfs_task_(void* arg) {
                 fseek(f, LFS_DATA_OFFSET, SEEK_SET);
                 fwrite(local_snap.get() + space_to_end,
                        sizeof(MinuteRecord), count - space_to_end, f);
+            }
+
+            // Landed, so no longer pending; a newer generation is a flush to come.
+            if (xSemaphoreTake(self->history_mutex_, pdMS_TO_TICKS(100)) == pdTRUE) {
+                if (self->lfs_flush_gen_ == snap_gen) self->lfs_flush_snap_count_ = 0;
+                xSemaphoreGive(self->history_mutex_);
             }
         }
 
@@ -563,6 +611,255 @@ void EcodanDashboard::lfs_task_(void* arg) {
         }
         fclose(f);
     }
+}
+
+// ── Minute-archive restore (POST /dashboard/import/minutes) ─────────────────
+// Staged in a sibling file so a cut-off upload cannot touch the live ring.
+
+void EcodanDashboard::feed_minute_import_(const uint8_t *data, size_t len, size_t index) {
+    MinuteImport &imp = this->minute_import_;
+
+    if (index == 0) {  // a fresh transfer drops whatever the last one left
+        if (imp.staging != nullptr) { fclose(imp.staging); imp.staging = nullptr; }
+        imp.failed = false;  imp.fail_msg = nullptr;
+        imp.hdr = {};        imp.hdr_have = 0;
+        imp.part_len = 0;    imp.batch_len = 0;
+        imp.keep = imp.skip = imp.seen = imp.staged = 0;
+        imp.active = false;
+        imp.apply_requested = imp.apply_ok = false;
+        imp.apply_written = 0; imp.apply_fail = nullptr;
+        remove(LFS_MINUTES_IMPORT_PATH);
+    }
+    if (imp.failed) return;
+
+    // 1. The container header decides what the body is.
+    while (imp.hdr_have < sizeof(CircularFileHeader) && len > 0) {
+        const size_t n = std::min(len, sizeof(CircularFileHeader) - imp.hdr_have);
+        memcpy(reinterpret_cast<uint8_t *>(&imp.hdr) + imp.hdr_have, data, n);
+        imp.hdr_have += n; data += n; len -= n;
+        if (imp.hdr_have == sizeof(CircularFileHeader) && !begin_minute_import_()) return;
+    }
+    if (imp.failed || len == 0) return;
+
+    // 2. The record stream. The framework hands over 1460-byte chunks, which end
+    // mid-record, so the remainder rides over in part — and riding over means
+    // those bytes are consumed, otherwise the next pass reads them a second time
+    // and the stream gains a record per chunk.
+    if (imp.part_len > 0) {
+        const size_t n = std::min(len, sizeof(imp.part) - imp.part_len);
+        memcpy(imp.part + imp.part_len, data, n);
+        imp.part_len += n; data += n; len -= n;
+        if (imp.part_len < sizeof(MinuteRecord)) return;  // next chunk completes it
+        MinuteRecord rec;
+        memcpy(&rec, imp.part, sizeof(rec));
+        imp.part_len = 0;
+        if (!stage_minute_record_(rec)) return;
+    }
+    while (len >= sizeof(MinuteRecord)) {
+        MinuteRecord rec;
+        memcpy(&rec, data, sizeof(rec));
+        data += sizeof(MinuteRecord); len -= sizeof(MinuteRecord);
+        if (!stage_minute_record_(rec)) return;
+    }
+    if (len > 0) { memcpy(imp.part, data, len); imp.part_len = len; }
+}
+
+// Header landed: validate it, size the transfer to the ring in force, open the
+// staging file.
+bool EcodanDashboard::begin_minute_import_() {
+    MinuteImport &imp = this->minute_import_;
+    auto refuse = [this](const char *why) -> bool {
+        this->minute_import_.failed = true;
+        this->minute_import_.fail_msg = why;
+        this->minute_import_.active = false;
+        ESP_LOGW(TAG_LFS, "minute restore: refused — %s", why);
+        return false;
+    };
+
+    if (!this->lfs_mounted_)        return refuse("the history partition is not mounted");
+    if (this->history_max_ == 0)    return refuse("the minute ring is not initialised");
+    if (!lfs_helper::minute_dump_header_ok(imp.hdr))
+        return refuse("the file is not an Asgard minute backup");
+
+    // A file from a bigger ring keeps its newest records.
+    imp.keep = std::min((size_t)imp.hdr.count, this->history_max_);
+    imp.skip = (size_t)imp.hdr.count - imp.keep;
+
+    size_t total = 0, used = 0;
+    if (esp_littlefs_info("history", &total, &used) == ESP_OK) {
+        // The upload becomes the ring in place of the old one, so flash only has
+        // to hold both archives during the swap — and a swap of two renamed files
+        // costs no blocks at all.
+        const size_t upload = imp.keep * sizeof(MinuteRecord);
+        const size_t need = upload + 32 * 1024;
+        ESP_LOGI(TAG_LFS, "minute restore: %zu KB free, %zu KB needed for the upload",
+                 (total - used) / 1024, need / 1024);
+        if (total - used < need) {
+            ESP_LOGE(TAG_LFS, "minute restore: %zu KB free < %zu KB needed",
+                     (total - used) / 1024, need / 1024);
+            return refuse("not enough free history space");
+        }
+    } else {
+        ESP_LOGW(TAG_LFS, "minute restore: free space unknown — attempting the upload anyway");
+    }
+
+    imp.batch.reset(new (std::nothrow) uint8_t[MINUTE_IMPORT_BATCH * sizeof(MinuteRecord)]);
+    if (imp.batch == nullptr) return refuse("out of memory for the upload buffer");
+
+    imp.staging = fopen(LFS_MINUTES_IMPORT_PATH, "wb");
+    if (imp.staging == nullptr) {
+        imp.batch.reset();
+        return refuse("the staging file could not be created");
+    }
+    // The container header goes in as it arrived: the staging file is the upload,
+    // record for record, so apply only has to rewrite that header and rename the
+    // file into the ring's place.
+    if (fwrite(&imp.hdr, sizeof(imp.hdr), 1, imp.staging) != 1) {
+        fclose(imp.staging);
+        imp.staging = nullptr;
+        imp.batch.reset();
+        return refuse("the staging file could not be written");
+    }
+
+    imp.active = true;
+    ESP_LOGI(TAG_LFS, "minute restore: %lu records declared, %zu staged, %zu oldest do not fit",
+             (unsigned long)imp.hdr.count, imp.keep, imp.skip);
+    return true;
+}
+
+bool EcodanDashboard::flush_minute_batch_() {
+    MinuteImport &imp = this->minute_import_;
+    if (imp.batch_len == 0) return true;
+    if (imp.staging == nullptr ||
+        fwrite(imp.batch.get(), 1, imp.batch_len, imp.staging) != imp.batch_len) {
+        imp.failed = true;
+        imp.fail_msg = "the staged upload could not be written";
+        ESP_LOGE(TAG_LFS, "minute restore: staging write failed at record %zu — %s (errno %d)",
+                 imp.staged, strerror(errno), errno);
+        return false;
+    }
+    imp.batch_len = 0;
+    return true;
+}
+
+bool EcodanDashboard::stage_minute_record_(const MinuteRecord &rec) {
+    MinuteImport &imp = this->minute_import_;
+    imp.seen++;
+    if (imp.seen > imp.skip + imp.keep) {
+        imp.failed = true;
+        imp.fail_msg = "the file holds more records than its header declares";
+        return false;
+    }
+    if (imp.seen <= imp.skip) return true;  // oldest surplus, dropped on arrival
+
+    memcpy(imp.batch.get() + imp.batch_len, &rec, sizeof(rec));
+    imp.batch_len += sizeof(rec);
+    imp.staged++;
+    if (imp.batch_len == MINUTE_IMPORT_BATCH * sizeof(MinuteRecord) && !flush_minute_batch_())
+        return false;
+    return true;
+}
+
+// Give up on the transfer; the live ring was never touched.
+void EcodanDashboard::abort_minute_import_() {
+    MinuteImport &imp = this->minute_import_;
+    if (imp.staging != nullptr) { fclose(imp.staging); imp.staging = nullptr; }
+    imp.batch.reset();
+    if (imp.active) remove(LFS_MINUTES_IMPORT_PATH);
+    imp.active = false;
+    imp.apply_requested = false;
+}
+
+// Replace the ring with the staged upload. history_mutex_ is held for the swap
+// because the appends that move the head are gated on it.
+void EcodanDashboard::apply_minute_import_() {
+    MinuteImport &imp = this->minute_import_;
+    imp.apply_requested = false;
+    imp.apply_ok   = false;
+    imp.apply_fail = nullptr;
+    imp.apply_written = 0;
+
+    const uint32_t t0 = millis();
+    struct stat staged {};
+    if (stat(LFS_MINUTES_IMPORT_PATH, &staged) != 0) {
+        imp.apply_fail = "the staged upload is gone";
+    } else if (this->history_mutex_ == NULL ||
+               xSemaphoreTake(this->history_mutex_, pdMS_TO_TICKS(5000)) != pdTRUE) {
+        imp.apply_fail = "the minute archive is busy";
+    } else {
+        if (imp.staged > this->history_max_) {
+            imp.apply_fail = "the minute ring is smaller than the upload";
+        } else {
+            // The upload is copied into the ring file rather than written into
+            // it: rewriting a few hundred kilobytes of the preallocated 30-day
+            // ring fills that file's own metadata pair, and LittleFS answers
+            // ENOSPC while the partition still has blocks to spare. The staged
+            // file already holds every record oldest first, so it gets a ring
+            // header and both files are renamed — the old ring only leaves the
+            // partition once the restored one is where the ring belongs.
+            bool ok = true;
+            FILE *staging = fopen(LFS_MINUTES_IMPORT_PATH, "r+b");
+            if (staging == nullptr) {
+                ok = false;
+            } else {
+                CircularFileHeader hdr {};
+                if (fread(&hdr, sizeof(hdr), 1, staging) != 1) {
+                    fclose(staging);
+                    ok = false;
+                } else {
+                    hdr.max_records = (uint32_t) this->history_max_;
+                    hdr.head        = (uint32_t) imp.staged;  // oldest first: the
+                    hdr.count       = (uint32_t) imp.staged;  // length is the head
+                    memset(hdr.reserved, 0, sizeof(hdr.reserved));  // a ring, not a dump
+                    fseek(staging, 0, SEEK_SET);
+                    ok = (fwrite(&hdr, sizeof(hdr), 1, staging) == 1);
+                    // A header that claims records the file does not hold is
+                    // worse than a refused restore, so the write has to be real.
+                    if (fflush(staging) != 0 || ferror(staging) != 0) ok = false;
+                    if (fclose(staging) != 0) ok = false;
+                }
+            }
+
+            if (ok && rename(LFS_MINUTES_PATH, LFS_MINUTES_OLD_PATH) != 0) {
+                ESP_LOGE(TAG_LFS, "minute restore: the old ring could not be set aside — %s (errno %d)",
+                         strerror(errno), errno);
+                ok = false;
+            }
+            if (ok && rename(LFS_MINUTES_IMPORT_PATH, LFS_MINUTES_PATH) != 0) {
+                ESP_LOGE(TAG_LFS, "minute restore: the restored archive could not take the ring's place — %s (errno %d)",
+                         strerror(errno), errno);
+                rename(LFS_MINUTES_OLD_PATH, LFS_MINUTES_PATH);  // back the way it was
+                ok = false;
+            }
+
+            if (ok) {
+                remove(LFS_MINUTES_OLD_PATH);  // best effort; what is left of a
+                                               // cut-off swap is cleared at boot
+                this->history_head_  = imp.staged % this->history_max_;
+                this->history_count_ = imp.staged;
+                this->lfs_write_buf_count_  = 0;  // pre-restore minutes are
+                this->lfs_flush_snap_count_ = 0;  // history now
+                this->lfs_flush_gen_++;
+                this->last_header_persist_ms_ = millis();
+                imp.apply_ok      = true;
+                imp.apply_written = imp.staged;
+                ESP_LOGI(TAG_LFS, "minute restore: ring replaced with %zu records (head=%zu) — %lu ms",
+                         imp.staged, this->history_head_, (unsigned long)(millis() - t0));
+            } else {
+                size_t ftot = 0, fused = 0;
+                esp_littlefs_info("history", &ftot, &fused);
+                imp.apply_fail = "the minute ring could not be written";
+                ESP_LOGE(TAG_LFS, "minute restore: restore failed — %s (errno %d), history uses %zu of %zu KB",
+                         strerror(errno), errno, fused / 1024, ftot / 1024);
+            }
+        }
+        xSemaphoreGive(this->history_mutex_);
+    }
+
+    remove(LFS_MINUTES_IMPORT_PATH);  // renamed away already when the swap held
+    imp.batch.reset();
+    imp.active = false;
+    if (this->minute_import_done_ != NULL) xSemaphoreGive(this->minute_import_done_);
 }
 
 

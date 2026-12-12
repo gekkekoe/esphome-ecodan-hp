@@ -309,7 +309,7 @@ header {
   #card-dallas #ow-grid .sub-card { margin-top: 0; }
   @media (max-width: 860px) { #card-dallas #ow-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 480px) { #card-dallas #ow-grid { grid-template-columns: 1fr; } }
-  /* Odin MQTT / Settings Backup / Data Backup share one row; stretch keeps the
+  /* Odin MQTT / Backup / Restore share one row; stretch keeps the
      cards the same height even when one is collapsed (odin-next parity). */
   #view-system .sys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: stretch; margin-bottom: 14px; }
 
@@ -1708,9 +1708,10 @@ header {
      </div>
    </div>
 
-   <div class="ctrl-card collapsed" id="sys-settings-backup">
-     <div class="section-title" onclick="toggleCard('sys-settings-backup')">Settings Backup <span class="collapse-icon">▼</span></div>
+   <div class="ctrl-card collapsed" id="sys-backup">
+     <div class="section-title" onclick="toggleCard('sys-backup')">Backup / Restore <span class="collapse-icon">▼</span></div>
      <div class="ctrl-card-body">
+       <div class="sub-label" style="margin-top: 0;">Settings</div>
        <div id="settings-backup-status" style="font-size:10px; font-family:var(--mono); color:var(--text3); margin-bottom:8px;"></div>
        <div style="color: var(--text3); font-size: 11px; margin-bottom: 12px; line-height: 1.5;">
          Save every Settings tab value (numbers, switches, sliders, selects) to a JSON file, or restore them from a previously saved file.
@@ -1720,6 +1721,17 @@ header {
           <button class="log-btn" id="btn-restore-settings" style="border-color: var(--accent); color: var(--accent);" onclick="triggerRestoreSettings()">Restore Settings</button>
        </div>
        <input type="file" id="settings-restore-file" style="display:none" accept=".json,application/json" onchange="restoreSettingsFromFile()">
+
+       <div class="sub-label">Data</div>
+       <div id="data-backup-status" style="font-size:10px; font-family:var(--mono); color:var(--text3); margin-bottom:8px;"></div>
+       <div style="color: var(--text3); font-size: 11px; margin-bottom: 12px; line-height: 1.5;">
+         Save the minute archive (one record per minute: feed and return temperatures, flow setpoints, compressor frequency, defrost and mode flags) to a file, or restore it from a previously saved file. Restoring replaces the device's own minute history with the file.
+       </div>
+       <div class="log-controls">
+          <button class="log-btn" id="btn-dump-minutes" style="border-color: var(--accent); color: var(--accent);" onclick="dumpMinuteArchive()">Backup Minutes</button>
+          <button class="log-btn" id="btn-restore-minutes" style="border-color: var(--accent); color: var(--accent);" onclick="triggerRestoreMinutes()">Restore Minutes</button>
+       </div>
+       <input type="file" id="minutes-restore-file" style="display:none" accept=".bin" onchange="restoreMinutesFromFile()">
      </div>
    </div>
 
@@ -1790,7 +1802,7 @@ const history = {
 // ── Central control registry ────────────────────────────────────────────────
 // Single source of truth for every editable Settings tab control.
 // To add, remove, or rename a control, edit ONLY this list — `pending`,
-// `LIMITS`, `STEP_EL`, and the Settings Backup save/restore feature (System tab)
+// `LIMITS`, `STEP_EL`, and the settings half of the Backup / Restore card
 // are all generated from it automatically.
 //
 // type:
@@ -1944,10 +1956,10 @@ function toggleSubCard(id) {
 
 // Restores the collapsed state on page load
 function initCollapsibleCards() {
-  const cards = ['sys-odin', 'sys-settings-backup', 'sys-firmware', 'sys-logs', 'card-power', 'card-energy', 'card-dallas'];
+  const cards = ['sys-odin', 'sys-backup', 'sys-firmware', 'sys-logs', 'card-power', 'card-energy', 'card-dallas'];
   const subCards = ['sub-server', 'sub-predictive', 'sub-short-cycle',
                     'sub-ow-0', 'sub-ow-1', 'sub-ow-2', 'sub-ow-3', 'sub-ow-4', 'sub-ow-5'];
-  const defaultCollapsed = ['sys-settings-backup'];
+  const defaultCollapsed = ['sys-backup'];
   [...cards, ...subCards].forEach(id => {
     const stored = localStorage.getItem('collapseState_' + id);
     const isCollapsed = stored !== null ? stored === 'true' : defaultCollapsed.includes(id);
@@ -3848,6 +3860,99 @@ function downloadSettingsBackup() {
 
 function triggerRestoreSettings() {
   document.getElementById('settings-restore-file').click();
+}
+
+/** Runs fn with its button disabled, re-enabled however the flow ends. */
+async function guardRestore(btnId, fn) {
+  const btn = document.getElementById(btnId);
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+  try { return await fn(); }
+  finally { if (btn) { btn.disabled = false; btn.style.opacity = '1'; } }
+}
+
+// ── Data Backup (minute archive — both ways) ────────────────────────────
+// Backup downloads the archive as the device sees it, Restore takes it back.
+function setDataBackupStatus(text, color) {
+  const el = document.getElementById('data-backup-status');
+  if (el) { el.textContent = text; el.style.color = color || 'var(--text3)'; }
+}
+
+async function dumpMinuteArchive() {
+  await guardRestore('btn-dump-minutes', async () => {
+    setDataBackupStatus('Saving minute archive...', 'var(--warn)');
+    try {
+      const res = await fetch('/dashboard/export/minutes');
+      if (!res.ok) {
+        let msg = 'HTTP ' + res.status;
+        try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+        setDataBackupStatus(`✗ Backup failed: ${msg}`, 'var(--danger)');
+        showToast(`✗ Backup minute archive: ${msg}`, true);
+        return;
+      }
+      const blob = await res.blob();
+      const cd = (res.headers.get('Content-Disposition') || '').match(/filename="?([^"]+)"?/);
+      const t = new Date(), p = (n) => String(n).padStart(2, '0');
+      const name = cd ? cd[1]
+        : `asgard_minutes_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}` +
+          `-${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.bin`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      const kb = blob.size < 1024 ? blob.size + ' B'
+        : blob.size < 1048576 ? Math.round(blob.size / 1024) + ' KB'
+        : (blob.size / 1048576).toFixed(1) + ' MB';
+      const mins = Math.max(0, Math.round((blob.size - 64) / 64));  // header + records
+      setDataBackupStatus(`✓ ${name} (${mins} minutes, ${kb}) at ${new Date().toLocaleTimeString()}`);
+      showToast(`✓ Saved ${mins} minutes to ${name}`);
+    } catch (e) {
+      setDataBackupStatus(`✗ Backup failed: ${e.message}`, 'var(--danger)');
+      showToast(`✗ Backup minute archive: ${e.message}`, true);
+    }
+  });
+}
+
+function triggerRestoreMinutes() {
+  document.getElementById('minutes-restore-file').click();
+}
+
+async function restoreMinutesFromFile() {
+  const input = document.getElementById('minutes-restore-file');
+  if (!input.files || input.files.length === 0) return;
+  const file = input.files[0];
+  input.value = ''; // allow re-selecting the same file later
+
+  const mins = Math.max(0, Math.round((file.size - 64) / 64));
+  const ok = confirm(`Restore ${mins} minutes from "${file.name}"?\n\nThis replaces the device's own minute archive with the backup content.`);
+  if (!ok) return;
+
+  await guardRestore('btn-restore-minutes', async () => {
+    setDataBackupStatus(`Uploading ${file.name} (${Math.round(file.size / 1024)} KB)...`, 'var(--warn)');
+    try {
+      const res = await fetch('/dashboard/import/minutes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      let out = null;
+      try { out = await res.json(); } catch (e) { /* non-JSON reply */ }
+      if (!res.ok || !out || out.error) {
+        const msg = (out && out.error) ? out.error : ('HTTP ' + res.status);
+        setDataBackupStatus(`✗ Restore failed: ${msg}`, 'var(--danger)');
+        showToast(`✗ Restore minute archive: ${msg}`, true);
+        return;
+      }
+      const summary = out.imported + ' minutes restored' +
+        (out.dropped_oldest ? ', ' + out.dropped_oldest + ' oldest did not fit' : '');
+      setDataBackupStatus(`✓ Minute archive restored at ${new Date().toLocaleTimeString()}: ${summary}`);
+      showToast(`✓ Restored the minute archive: ${summary}`);
+      setTimeout(fetchState, 500);
+    } catch (e) {
+      setDataBackupStatus(`✗ Upload failed: ${e.message}`, 'var(--danger)');
+      showToast(`✗ Upload failed: ${e.message}`, true);
+    }
+  });
 }
 
 async function restoreSettingsFromFile() {

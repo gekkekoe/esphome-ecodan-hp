@@ -8,6 +8,10 @@ namespace asgard_dashboard {
 // ── File paths ────────────────────────────────────────────────────────────────
 inline constexpr const char* LFS_MINUTES_PATH = "/lfs/history_mins.bin";
 inline constexpr const char* LFS_MINUTES_BAK_SUFFIX = ".bak";
+// Where a minute restore lands before it may replace the live ring.
+inline constexpr const char* LFS_MINUTES_IMPORT_PATH = "/lfs/history_mins.import.bin";
+// The ring the last restore set aside; only survives on a power cut mid-swap.
+inline constexpr const char* LFS_MINUTES_OLD_PATH = "/lfs/history_mins.old.bin";
 
 // ── Magic numbers / versioning ────────────────────────────────────────────────
 inline constexpr uint32_t HISTORY_MAGIC   = 0xDA741001UL;
@@ -67,9 +71,13 @@ struct CircularFileHeader {
     uint32_t max_records;  // ring size in force
     uint32_t head;         // write-head index (circular buffer)
     uint32_t count;        // number of valid records currently stored
-    uint8_t  reserved[44]; // pad to exactly 64 bytes
+    uint8_t  reserved[44]; // pad to exactly 64 bytes; [0..3] is the dump tag below
 };
 static_assert(sizeof(CircularFileHeader) == 64, "CircularFileHeader must be 64 bytes");
+
+// Tells an Asgard minute dump from another box's 64-byte archive, whose record
+// tail holds other columns (ODIN).
+inline constexpr uint32_t MINUTE_DUMP_TAG = 0x4D475341UL;  // "ASGM" on the wire
 
 
 } // namespace asgard_dashboard

@@ -73,6 +73,7 @@ void EcodanDashboard::setup() {
   if (this->lfs_mounted_) {
     // ── LFS task (history persistence) ────────────────────────────────────
     this->lfs_trigger_ = xSemaphoreCreateBinary();
+    this->minute_import_done_ = xSemaphoreCreateBinary();
     xTaskCreatePinnedToCore(
       EcodanDashboard::lfs_task_,
       "lfs_hist",
@@ -155,6 +156,7 @@ bool EcodanDashboard::canHandle(AsyncWebServerRequest *request) const {
           url == "/dashboard/state" || url == "/dashboard/set" ||
           url == "/dashboard/history" || url == "/dashboard/daily" ||
           url == "/dashboard/odin" ||
+          url == "/dashboard/export/minutes" || url == "/dashboard/import/minutes" ||
           url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js");
 }
 
@@ -171,6 +173,8 @@ void EcodanDashboard::handleRequest(AsyncWebServerRequest *request) {
   else if (url == "/dashboard/set")                     handle_set_(request);
   else if (url == "/dashboard/history")                 handle_history_request_(request);
   else if (url == "/dashboard/daily")                 handle_daily_request_(request);
+  else if (url == "/dashboard/export/minutes")        handle_export_minutes_(request);
+  else if (url == "/dashboard/import/minutes")        handle_import_minutes_(request);
   else if (url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js") {
     handle_js_(request);
   }
@@ -256,6 +260,13 @@ void EcodanDashboard::handle_js_(AsyncWebServerRequest *request) {
 
 void EcodanDashboard::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index,
                                   size_t total) {
+  // A restore body is the raw archive, streamed into LFS, not a settings payload.
+  char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
+  if (request->url_to(url_buf) == "/dashboard/import/minutes") {
+    this->feed_minute_import_(data, len, index);
+    return;
+  }
+
   if (index == 0) {
     this->post_body_.clear();
     this->post_body_oversized_ = total > 1024;
@@ -1228,6 +1239,7 @@ void EcodanDashboard::record_history_() {
           flush_write_pos = (history_head_ + history_max_ - LFS_FLUSH_COUNT) % history_max_;
           memcpy(lfs_flush_snap_, lfs_write_buf_, LFS_FLUSH_COUNT * sizeof(MinuteRecord));
           lfs_flush_snap_count_ = LFS_FLUSH_COUNT;
+          lfs_flush_gen_++;  // the flush task only clears the snapshot it wrote
           lfs_flush_write_pos_  = flush_write_pos;
           lfs_write_buf_count_  = 0;
           do_flush = true;
@@ -1418,6 +1430,219 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
     flush_out();
     httpd_resp_send_chunk(req, "]", 1);
     httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+// ── Minute archive: dump and restore ────────────────────────────────────────
+// GET exports every record oldest first; POST takes that same file back.
+
+// JSON error with a status the dashboard's fetch() can branch on.
+static void send_error_json_(httpd_req_t *req, const char *status, const char *why) {
+  char body[128];
+  snprintf(body, sizeof(body), "{\"error\":\"%s\"}", why);
+  httpd_resp_set_status(req, status);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  httpd_resp_send(req, body, strlen(body));
+}
+
+void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
+  httpd_req_t *req = *request;
+
+  if (!this->lfs_mounted_) {
+    send_error_json_(req, "503 Service Unavailable", "history storage is not mounted");
+    return;
+  }
+
+  size_t head = 0, count = 0, max = 0;
+  size_t flushing = 0, buffered = 0;
+  if (history_mutex_ == NULL || xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) != pdTRUE) {
+    send_error_json_(req, "503 Service Unavailable", "busy");
+    return;
+  }
+  head = history_head_; count = history_count_; max = history_max_;
+  flushing = lfs_flush_snap_count_;
+  if (flushing > 0) memcpy(http_fs_snap_, lfs_flush_snap_, flushing * sizeof(MinuteRecord));
+  buffered = lfs_write_buf_count_;
+  if (buffered > 0) memcpy(http_wb_snap_, lfs_write_buf_, buffered * sizeof(MinuteRecord));
+  xSemaphoreGive(history_mutex_);
+
+  // history_count_ counts the records still in RAM, whose file slots are stale:
+  // read the first part, take the rest from RAM oldest to newest.
+  const size_t on_file = (count >= flushing + buffered) ? count - flushing - buffered : 0;
+  const size_t total   = on_file + flushing + buffered;
+  if (total == 0) {
+    send_error_json_(req, "404 Not Found", "no archive");
+    return;
+  }
+  if (max == 0) {
+    send_error_json_(req, "503 Service Unavailable", "minute ring is not initialised");
+    return;
+  }
+
+  constexpr size_t BATCH = 16;  // 16 * 64 B = 1 KB, as the history endpoint
+  // Heap, not stack: the httpd task stack is too small for a 1 KB array.
+  auto batch_mem = std::unique_ptr<MinuteRecord[]>(new (std::nothrow) MinuteRecord[BATCH]);
+  if (batch_mem == nullptr) {
+    send_error_json_(req, "500 Internal Server Error", "out of memory");
+    return;
+  }
+  MinuteRecord *batch = batch_mem.get();
+  FILE *f = fopen(LFS_MINUTES_PATH, "rb");
+  if (f == nullptr && on_file > 0) {
+    send_error_json_(req, "500 Internal Server Error", "archive unreadable");
+    return;
+  }
+
+  httpd_resp_set_status(req, "200 OK");
+  httpd_resp_set_type(req, "application/octet-stream");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  // The array must outlive this call: the value is only read at the first send.
+  char disp[80];
+  time_t now = this->timestamp();
+  if (now == (time_t) -1) now = time(nullptr);
+  struct tm dt{};
+  localtime_r(&now, &dt);
+  strftime(disp, sizeof(disp), "attachment; filename=\"asgard_minutes_%Y%m%d-%H%M%S.bin\"", &dt);
+  httpd_resp_set_hdr(req, "Content-Disposition", disp);
+  httpd_resp_set_hdr(req, "Connection", "close");
+
+  // head == count is the chronological layout; a restorer with less room keeps
+  // the newest.
+  CircularFileHeader hdr{};
+  hdr.magic       = HISTORY_MAGIC;
+  hdr.version     = HISTORY_VERSION;
+  hdr.record_size = sizeof(MinuteRecord);
+  hdr.max_records = (uint32_t) max;
+  hdr.head        = (uint32_t) total;
+  hdr.count       = (uint32_t) total;
+  lfs_helper::tag_minute_dump(hdr);
+
+  auto send_records = [&](const MinuteRecord *recs, size_t n) -> bool {
+    while (n > 0) {
+      const size_t chunk = std::min(n, BATCH);
+      if (httpd_resp_send_chunk(req, (const char *) recs, chunk * sizeof(MinuteRecord)) != ESP_OK)
+        return false;
+      recs += chunk;
+      n    -= chunk;
+      vTaskDelay(pdMS_TO_TICKS(2));  // a 30-day dump must not hold the socket
+    }
+    return true;
+  };
+
+  size_t sent = 0;
+  bool broken = httpd_resp_send_chunk(req, (const char *) &hdr, sizeof(hdr)) != ESP_OK;
+  if (!broken && on_file > 0) {
+    const size_t oldest = (count == max) ? head : (head + max - count) % max;
+    size_t pos = oldest, left = on_file;
+    while (left > 0) {
+      const size_t chunk = std::min(std::min(left, BATCH), max - pos);  // wrap at the end
+      if (fseek(f, (long) (LFS_DATA_OFFSET + pos * sizeof(MinuteRecord)), SEEK_SET) != 0 ||
+          fread(batch, sizeof(MinuteRecord), chunk, f) != chunk ||
+          !send_records(batch, chunk)) {
+        broken = true;
+        break;
+      }
+      pos = (pos + chunk) % max;
+      left -= chunk;
+      sent += chunk;
+    }
+  }
+  if (!broken && flushing > 0) broken = !send_records(http_fs_snap_, flushing);
+  if (!broken && buffered > 0) broken = !send_records(http_wb_snap_, buffered);
+  if (f != nullptr) fclose(f);
+  httpd_resp_send_chunk(req, nullptr, 0);  // terminates the body
+
+  if (broken) {
+    // The client went away; the restore refuses a truncated file.
+    ESP_LOGW(TAG, "export minutes: stream interrupted after %zu of %zu records", sent, total);
+    return;
+  }
+  ESP_LOGI(TAG, "export minutes: %zu records sent", total);
+}
+
+// Upper bound on lfs_task_ moving a staged archive (up to 2.7 MB) into the ring.
+static constexpr uint32_t MINUTE_IMPORT_TIMEOUT_MS = 180000;
+
+// POST /dashboard/import/minutes — closes the staged transfer, waits for
+// lfs_task_ to swap it in, and reports what the ring holds.
+void EcodanDashboard::handle_import_minutes_(AsyncWebServerRequest *request) {
+  httpd_req_t *req = *request;
+  MinuteImport &imp = this->minute_import_;
+
+  if (request->method() != HTTP_POST) {
+    send_error_json_(req, "405 Method Not Allowed", "use POST");
+    return;
+  }
+
+  if (!imp.active && !imp.failed) {
+    // Either no body at all, or a body that ended inside the container header.
+    send_error_json_(req, "400 Bad Request",
+                     imp.hdr_have > 0 ? "the file is shorter than its header" : "no upload received");
+    return;
+  }
+
+  if (imp.active) {
+    const bool flushed = flush_minute_batch_();  // the tail, under a full batch
+    if (imp.staging != nullptr) {
+      fclose(imp.staging);
+      imp.staging = nullptr;
+    }
+    if (!flushed) {
+      abort_minute_import_();
+      send_error_json_(req, "400 Bad Request", imp.fail_msg ? imp.fail_msg : "upload failed");
+      return;
+    }
+  }
+
+  if (imp.failed) {
+    const char *why = imp.fail_msg ? imp.fail_msg : "upload failed";
+    ESP_LOGW(TAG, "import minutes: %s", why);
+    abort_minute_import_();
+    send_error_json_(req, "400 Bad Request", why);
+    return;
+  }
+
+  if (imp.staged != imp.keep) {
+    ESP_LOGW(TAG, "import minutes: upload ended after %zu of %zu records", imp.staged, imp.keep);
+    abort_minute_import_();
+    send_error_json_(req, "400 Bad Request", "the upload ended early");
+    return;
+  }
+
+  if (this->lfs_trigger_ == NULL || this->minute_import_done_ == NULL) {
+    abort_minute_import_();
+    send_error_json_(req, "503 Service Unavailable", "history task is not running");
+    return;
+  }
+
+  // Drain a signal left by a swap that never reported back.
+  while (xSemaphoreTake(this->minute_import_done_, 0) == pdTRUE) {}
+
+  imp.apply_requested = true;
+  xSemaphoreGive(this->lfs_trigger_);
+  if (xSemaphoreTake(this->minute_import_done_, pdMS_TO_TICKS(MINUTE_IMPORT_TIMEOUT_MS)) != pdTRUE) {
+    // The swap may still be running, so nothing is cleaned up behind it.
+    ESP_LOGE(TAG, "import minutes: the restore did not report back within %lu s",
+             (unsigned long) (MINUTE_IMPORT_TIMEOUT_MS / 1000));
+    send_error_json_(req, "500 Internal Server Error", "the restore did not finish");
+    return;
+  }
+
+  if (!imp.apply_ok) {
+    const char *why = imp.apply_fail ? imp.apply_fail : "restore failed";
+    ESP_LOGW(TAG, "import minutes: %s", why);
+    send_error_json_(req, "500 Internal Server Error", why);
+    return;
+  }
+
+  char body[128];
+  snprintf(body, sizeof(body),
+           "{\"imported\":%u,\"source_count\":%u,\"dropped_oldest\":%u}",
+           (unsigned) imp.apply_written, (unsigned) imp.hdr.count, (unsigned) imp.skip);
+  httpd_resp_set_status(req, "200 OK");
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  httpd_resp_send(req, body, strlen(body));
 }
 
 

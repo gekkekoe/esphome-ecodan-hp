@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <cstdio>
+#include <memory>
 #include <vector>
 #include <atomic>
 
@@ -593,12 +595,16 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
 
   MinuteRecord http_wb_snap_[LFS_FLUSH_COUNT];   // read-side snapshot for HTTP
   size_t       http_wb_count_{0};
+  // Records still on their way to flash, which a dump has to read from RAM.
+  MinuteRecord http_fs_snap_[LFS_FLUSH_COUNT];
 
   int16_t last_hist_prod_{-32768};
 
   size_t            history_head_{0};
   size_t            history_count_{0};
   size_t            history_max_{MAX_MINUTES};
+  // Bumped when lfs_flush_snap_ is re-armed, so the flush clears only its own.
+  uint32_t          lfs_flush_gen_{0};
   SemaphoreHandle_t history_mutex_{NULL};
   uint32_t          last_history_time_{0};
   uint32_t          last_header_persist_ms_{0};   // head/count bookmark, see LFS_HEADER_PERSIST_MS
@@ -619,6 +625,14 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void run_deferred_lfs_work_();
   static void lfs_task_(void* arg);
 
+  // ── Minute-archive restore, see MinuteImport ──────────────────────────────
+  void feed_minute_import_(const uint8_t *data, size_t len, size_t index);
+  bool begin_minute_import_();
+  bool stage_minute_record_(const MinuteRecord &rec);
+  bool flush_minute_batch_();
+  void abort_minute_import_();
+  void apply_minute_import_();   // runs on lfs_task_
+
   TaskHandle_t      lfs_task_handle_{nullptr};
   SemaphoreHandle_t lfs_trigger_{nullptr};
 
@@ -627,6 +641,34 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   bool              lfs_hourly_reclaimed_{false};
   uint32_t          lfs_boot_ms_{0};
   uint8_t           lfs_grow_attempts_{0};
+
+  // ── Minute-archive restore (POST /dashboard/import/minutes) ───────────────
+  // Staged in LFS_MINUTES_IMPORT_PATH; lfs_task_ swaps it in and answers over
+  // minute_import_done_.
+  static constexpr size_t MINUTE_IMPORT_BATCH = 64;  // records per staging write
+
+  struct MinuteImport {
+    bool     active{false};             // a transfer is open
+    bool     failed{false};
+    const char* fail_msg{nullptr};      // fixed strings, never request bytes
+    FILE*    staging{nullptr};
+    CircularFileHeader hdr{};
+    size_t   hdr_have{0};               // container header bytes collected
+    uint8_t  part[sizeof(MinuteRecord)];  // sub-record carry between chunks
+    size_t   part_len{0};
+    std::unique_ptr<uint8_t[]> batch;   // MINUTE_IMPORT_BATCH records
+    size_t   batch_len{0};
+    size_t   keep{0};                   // records the live ring can hold
+    size_t   skip{0};                   // oldest surplus, dropped on arrival
+    size_t   seen{0};                   // records past the container header
+    size_t   staged{0};                 // records in the staging file
+    bool     apply_requested{false};    // lfs_task_ owns the rest
+    bool     apply_ok{false};
+    size_t   apply_written{0};
+    const char* apply_fail{nullptr};
+  };
+  MinuteImport      minute_import_;
+  SemaphoreHandle_t minute_import_done_{NULL};
 
   // ── Snapshot (thread-safe sensor cache) ──────────────────────────────────
 
@@ -644,6 +686,8 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void handle_daily_request_(AsyncWebServerRequest *request);
   void handle_history_request_(AsyncWebServerRequest *request);
   void send_minute_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts);
+  void handle_export_minutes_(AsyncWebServerRequest *request);
+  void handle_import_minutes_(AsyncWebServerRequest *request);
   void handle_js_(AsyncWebServerRequest *request);
   void send_chunked_(AsyncWebServerRequest *request, const char *content_type,
                      const uint8_t *data, size_t length, const char *cache_control);

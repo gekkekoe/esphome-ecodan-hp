@@ -374,7 +374,7 @@ The standalone dashboard is served by the device itself at `http://ecodan-heatpu
 | **Settings** | All configuration: zones, Auto Adaptive, DHW, Advanced Control |
 | **Misc** | Power / Stand-by, Service Codes and Holiday Mode, Oil Return Boost, plus 1-Wire / DS18x20 probe readings, calibration offsets and role mapping (see [Section 15](#15-misc-tab--power-modes-oil-return--1-wire-sensors)) |
 | **Solver** | ODIN integration — hidden by default, enabled in Advanced Control (see [Section 16](#16-solver-tab-odin-module)) |
-| **System** | Settings backup, firmware updates (OTA), system logs |
+| **System** | Backup / restore (settings and minute archive), firmware updates (OTA), system logs |
 
 ### Header
 
@@ -698,7 +698,7 @@ The **What the roles read** block lists what each role currently resolves to, gr
 A mapped **Feed** / **Return** probe wins wherever that temperature is used: Auto-Adaptive, the flow-setpoint guards and the reported temperatures read the probe instead of the heat pump's thermistor. The heat-pump pair swaps over as a whole — the output-power estimate subtracts one sensor from the other, so a lone mapped probe is never mixed with the bus thermistor. Whether Asgard works from *zone* temperatures at all stays what the controller says (SW2-7, or a mixing tank with zone thermistors): on a system without them it keeps using the heat-pump feed / return and the zone probe only reports. Unmapping hands every reading back to the bus on the next cycle. Every probe stays available under its own name (`DS18x20 Sensor N`), mapped or not, and the heat pump's own entities (`hp_feed_temp`, `z1_feed_temp`, …) keep reporting what the bus says.
 
 > [!NOTE]
-> An offset belongs to the probe, not to the role: move the probe to another role and the correction travels with it. Offsets take effect on the next probe read (5 s) and survive a reboot; both the offsets and the mapping are part of the **Settings Backup** on the System tab (see [Section 17](#17-system-tab)).
+> An offset belongs to the probe, not to the role: move the probe to another role and the correction travels with it. Offsets take effect on the next probe read (5 s) and survive a reboot; both the offsets and the mapping are part of the settings backup on the System tab (see [Section 17](#17-system-tab)).
 >
 > Sensor numbers follow the probe's position on the bus (the first six devices, ordered by ROM code), not where the wire is plugged in. After adding or swapping a probe, check the role mapping again — the devices after the one you changed can shift by one.
 
@@ -788,16 +788,22 @@ The bottom of the tab shows the day's plan and reality side by side (24 h, or th
 
 ## 17. System Tab
 
-The **System** tab holds device maintenance: settings backup, firmware, and logs.
+The **System** tab holds device maintenance: backup and restore, firmware, and logs.
 
-### Settings Backup
+### Backup / Restore
 
-Saves **every** Settings, Misc and Solver tab value (numbers, switches, sliders, selects) to a JSON file — or restores them from a previously saved file.
+Two kinds of data, each saved to a file and restored from one:
 
-- **Save Settings** — downloads the current configuration as JSON (a snapshot with the device's firmware version and timestamp).
-- **Restore Settings** — pick a JSON file; all matching values are re-applied to the device.
+| Button | Description |
+|--------|-------------|
+| **Save Settings** | Downloads **every** Settings, Misc and Solver tab value (numbers, switches, sliders, selects) as JSON, tagged with the firmware version and the time of the snapshot. |
+| **Restore Settings** | Pick a JSON file; all matching values are re-applied to the device. |
+| **Backup Minutes** | Downloads the minute archive — one record per minute for 30 days: feed and return temperatures, zone setpoints and currents, flow targets, compressor frequency, consumption and production, defrost and mode flags — as an `asgard_minutes_<stamp>.bin` file. Records captured in the last minutes, still waiting to reach flash, are included. |
+| **Restore Minutes** | Pick such a `.bin` file; it **replaces** the device's own minute archive. A file holding more minutes than this device's archive fits keeps its newest ones — the oldest that do not fit are reported as dropped. |
 
-Use this before flashing new firmware, or when moving to a replacement PCB — all your Auto Adaptive, DHW, and Solver tuning transfers in one file.
+Use the settings backup before flashing new firmware, or when moving to a replacement PCB — all your Auto Adaptive, DHW, and Solver tuning transfers in one file. The minute archive is what the Monitor and Solver calendar charts read (see [Section 10](#10-monitor-tab)), so back it up when the history matters: a file restored on another device shows up in its charts as its own history.
+
+> A restore only ever lands a complete file: an upload that is cut off, or a file the device does not recognise as its own minute archive, is refused and leaves the stored history untouched.
 
 ### Firmware
 
@@ -830,7 +836,7 @@ By default, Asgard ships with **English** firmware for a **single-zone** setup. 
 2. Open the dashboard and go to the **System** tab → **Firmware** → **Manual Firmware Upload**, or press **Check for Update** if the new release is the latest.
 3. Asgard updates and restarts automatically.
 
-> **Tip:** use **Settings Backup → Save Settings** before changing the zone variant, then restore the file afterwards.
+> **Tip:** use **Backup / Restore → Save Settings** before changing the zone variant, then restore the file afterwards.
 
 ### USB Recovery
 
@@ -881,6 +887,21 @@ curl -X POST "http://ecodan-heatpump.local/number/Virtual%20Thermostat%20Input%2
 
 This is how the **Home Assistant / REST API** room-temperature source works (see [Section 12](#12-settings--auto-adaptive)) — a small automation that pushes your best room sensor's value into `Virtual Thermostat Input z1` (or `z2`) every minute is a complete integration.
 
+### Dashboard endpoints
+
+The web dashboard's own endpoints are open too — the two below are the same calls the **Backup / Restore** card makes, so an automation can keep off-device copies of the archive:
+
+| Operation | URL |
+|-----------|-----|
+| Minute archive as a file | `GET /dashboard/export/minutes` — 64-byte container header, then one 64-byte record per minute, oldest first |
+| Restore the minute archive | `POST /dashboard/import/minutes` with that file as the raw body (`Content-Type: application/octet-stream`) — answers `{"imported":…,"source_count":…,"dropped_oldest":…}` |
+
+```bash
+curl -o asgard_minutes.bin "http://ecodan-heatpump.local/dashboard/export/minutes"
+curl -X POST --data-binary @asgard_minutes.bin \
+     -H "Content-Type: application/octet-stream" \
+     "http://ecodan-heatpump.local/dashboard/import/minutes"
+```
 
 ---
 
@@ -913,7 +934,7 @@ Use this checklist after first-time setup to confirm everything is configured co
 - [ ] (Optional) **Legionella Prevention** enabled with a sensible setpoint
 - [ ] (Optional) **Solver tab** enabled and ODIN connected
 - [ ] Go to the **Monitor** tab — data is appearing in the charts
-- [ ] (Optional) **System → Settings Backup** — save your first configuration snapshot
+- [ ] (Optional) **System → Backup / Restore** — save your first configuration snapshot
 
 ---
 
