@@ -89,6 +89,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Optional("sw_force_dhw_id"):                    cv.use_id(switch.Switch),
         cv.Optional("sw_power_mode_id"):                   cv.use_id(switch.Switch),
         cv.Optional("sw_service_codes_enabled_id"):        cv.use_id(switch.Switch),
+        cv.Optional("sw_uart_debug_enabled_id"):           cv.use_id(switch.Switch),
         cv.Optional("sw_holiday_mode_id"):                 cv.use_id(switch.Switch),
         cv.Optional("sw_ow_enable_id"):                    cv.use_id(switch.Switch),
 
@@ -302,6 +303,7 @@ async def to_code(config):
         ("num_temperature_feedback_z2_id",    "set_num_temperature_feedback_z2"),
         ("sw_power_mode_id",                  "set_sw_power_mode"),
         ("sw_service_codes_enabled_id",     "set_sw_service_codes_enabled"),
+        ("sw_uart_debug_enabled_id",        "set_sw_uart_debug_enabled"),
         ("sw_holiday_mode_id",              "set_sw_holiday_mode"),
 
         # Server control

@@ -206,6 +206,7 @@ struct DashboardSnapshot {
 
   // Service codes & Holiday
   bool sw_service_codes_enabled{false};
+  bool sw_uart_debug_enabled{false};
   bool sw_holiday_mode{false};
 
   NumData num_legionella_dhw_setpoint;
@@ -321,6 +322,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void set_pred_sc_switch(switch_::Switch *s)                 { pred_sc_switch_ = s; }
   void set_sw_power_mode(switch_::Switch *s)                  { sw_power_mode_ = s; }
   void set_sw_service_codes_enabled(switch_::Switch *s)        { sw_service_codes_enabled_ = s; }
+  void set_sw_uart_debug_enabled(switch_::Switch *s)           { sw_uart_debug_enabled_ = s; }
   void set_sw_holiday_mode(switch_::Switch *s)                 { sw_holiday_mode_ = s; }
   void set_sw_legionella_dhw_automation(switch_::Switch *s)    { sw_legionella_dhw_automation_ = s; }
 
@@ -495,6 +497,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   switch_::Switch *pred_sc_switch_{nullptr};
   switch_::Switch *sw_power_mode_{nullptr};
   switch_::Switch *sw_service_codes_enabled_{nullptr};
+  switch_::Switch *sw_uart_debug_enabled_{nullptr};
   switch_::Switch *sw_holiday_mode_{nullptr};
   switch_::Switch *sw_legionella_dhw_automation_{nullptr};
 

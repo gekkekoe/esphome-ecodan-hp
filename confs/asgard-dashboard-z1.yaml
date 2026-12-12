@@ -127,6 +127,7 @@ asgard_dashboard:
   sw_power_mode_id: heatpump_switch_power_mode
   # service codes & holiday
   sw_service_codes_enabled_id: heatpump_switch_service_codes_enabled
+  sw_uart_debug_enabled_id: uart_debug_switch
   sw_holiday_mode_id:          heatpump_switch_holiday
 
   # short cycle prevention

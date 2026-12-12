@@ -1766,6 +1766,13 @@ header {
    <div class="ctrl-card" id="sys-logs">
      <div class="section-title" onclick="toggleCard('sys-logs')" style="display:flex; justify-content:space-between; align-items:center;">System Logs <span style="display:flex; align-items:center; gap:8px;"><span id="lastUpdate" style="font-family:var(--mono); font-size:10px; color:var(--text3);">—</span><span class="collapse-icon">▼</span></span></div>
      <div class="ctrl-card-body">
+       <div class="ctrl-row" style="justify-content: flex-end;">
+         <span class="ctrl-label param-label" style="flex: 0 0 auto;">Enable UART Debug<span class="tip-icon">?</span><span class="tip-box">Logs the raw UART traffic of both the heat pump bus and the Odin adapter. Switches the device log to VERBOSE; costs throughput on both UARTs, so turn it off when you are done debugging.</span></span>
+         <label class="toggle-wrap">
+           <input type="checkbox" id="sw-uart-debug" onchange="sendSwitch('uart_debug_enabled', this.checked)">
+           <span class="toggle-slider"></span>
+         </label>
+       </div>
        <div id="log-status" style="font-size:10px; font-family:var(--mono); color:var(--text3); margin-bottom:8px;">Connecting...</div>
        <div class="log-controls">
           <button class="log-btn" id="pauseBtn" onclick="togglePause()">Pause</button>
@@ -1885,6 +1892,7 @@ const CONTROLS = [
   // ── Advanced Control ──
   { type:'switch', key:'power_mode', el:'sw-power-mode' },
   { type:'switch', key:'service_codes_enabled', el:'sw-service-codes' },
+  { type:'switch', key:'uart_debug_enabled', el:'sw-uart-debug' },
   { type:'switch', key:'holiday_mode', el:'sw-holiday-mode' },
   { type:'switch', key:'server_control_enabled', el:'sw-sc-enable' },
   { type:'switch', key:'server_control_prohibit_dhw', el:'sw-sc-prohibit-dhw' },
@@ -3195,6 +3203,7 @@ function render(d) {
   setToggle('sw-power-mode', d.power_mode);
   setToggle('sw-service-codes', d.service_codes_enabled);
   setToggle('sw-holiday-mode', d.holiday_mode);
+  setToggle('sw-uart-debug', d.uart_debug_enabled);
 
   toggleCoolingUI();
 

@@ -406,6 +406,7 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
   if (key == "ow_enable")                     { doSwitch(sw_ow_enable_);     return; }
   if (key == "power_mode")                    { doSwitch(sw_power_mode_);    return; }
   if (key == "service_codes_enabled")           { doSwitch(sw_service_codes_enabled_); return; }
+  if (key == "uart_debug_enabled")              { doSwitch(sw_uart_debug_enabled_); return; }
   if (key == "holiday_mode")                    { doSwitch(sw_holiday_mode_);        return; }
   if (key == "legionella_enabled")                { doSwitch(sw_legionella_dhw_automation_); return; }
   if (key == "oil_return_enabled")                { doSwitch(sw_oil_return_enabled_); return; }
@@ -684,6 +685,7 @@ void EcodanDashboard::update_snapshot_() {
   current_snapshot_.sel_lockout_strategy = get_sel(lockout_strategy_);
   current_snapshot_.sw_power_mode = get_sw(sw_power_mode_);
   current_snapshot_.sw_service_codes_enabled = get_sw(sw_service_codes_enabled_);
+  current_snapshot_.sw_uart_debug_enabled = get_sw(sw_uart_debug_enabled_);
   current_snapshot_.sw_holiday_mode = get_sw(sw_holiday_mode_);
   current_snapshot_.sw_legionella_enable = get_sw(sw_legionella_dhw_automation_);
   current_snapshot_.sw_oil_return_enabled = get_sw(sw_oil_return_enabled_);
@@ -1009,6 +1011,7 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_b("ow_enable",                   snap.sw_ow_enable);
   p_b("power_mode", snap.sw_power_mode);
   p_b("service_codes_enabled", snap.sw_service_codes_enabled);
+  p_b("uart_debug_enabled", snap.sw_uart_debug_enabled);
   p_b("holiday_mode",          snap.sw_holiday_mode);
   p_b("legionella_enabled", snap.sw_legionella_enable);
 
