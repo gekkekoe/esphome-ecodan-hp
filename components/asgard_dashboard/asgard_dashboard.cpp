@@ -1313,6 +1313,12 @@ void EcodanDashboard::handle_history_request_(AsyncWebServerRequest *request) {
 }
 
 void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, uint32_t to_ts) {
+    if (this->lfs_resizing_) {   // the file the geometry points into is being rewritten
+        httpd_resp_send_chunk(req, "[]", 2);
+        httpd_resp_send_chunk(req, nullptr, 0);
+        return;
+    }
+
     size_t current_count, current_head;
     if (history_mutex_ == NULL || xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) != pdTRUE) {
         httpd_resp_send_chunk(req, "[]", 2);
@@ -1468,6 +1474,10 @@ void EcodanDashboard::handle_export_minutes_(AsyncWebServerRequest *request) {
 
   if (!this->lfs_mounted_) {
     send_error_json_(req, "503 Service Unavailable", this->lfs_reason_);
+    return;
+  }
+  if (this->lfs_resizing_) {
+    send_error_json_(req, "503 Service Unavailable", "the minute ring is being resized");
     return;
   }
 

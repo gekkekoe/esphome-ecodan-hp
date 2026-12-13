@@ -96,13 +96,15 @@ bool init_circular_file(const char* path, uint16_t record_size, uint32_t target_
         hdr.magic       == HISTORY_MAGIC &&
         (hdr.version == HISTORY_VERSION || hdr.version == 1) &&
         hdr.record_size == record_size   &&
-        hdr.max_records > 0 && hdr.max_records <= target_max) {
+        hdr.max_records > 0) {
         const uint32_t max_records = hdr.max_records;
         head_out  = hdr.head % max_records;
         count_out = std::min((size_t)hdr.count, (size_t)max_records);
         max_out   = max_records;
-        ESP_LOGI(TAG_LFS, "LFS: %s restored (max=%lu, head=%zu, count=%zu)",
-                 path, (unsigned long)max_records, head_out, count_out);
+        // A ring this build cannot fill still holds every record it has: run it at its own size.
+        ESP_LOGI(TAG_LFS, "LFS: %s restored (max=%lu, head=%zu, count=%zu)%s",
+                 path, (unsigned long)max_records, head_out, count_out,
+                 max_records > target_max ? " — larger than this build asks for, kept as it is" : "");
         return true;
     }
 
@@ -197,7 +199,7 @@ bool minute_dump_header_ok(const CircularFileHeader& hdr) {
     memcpy(&tag, hdr.reserved, sizeof(tag));
     return tag == MINUTE_DUMP_TAG &&
            hdr.magic == HISTORY_MAGIC &&
-           hdr.version == HISTORY_VERSION &&
+           (hdr.version == HISTORY_VERSION || hdr.version == 1) &&
            hdr.record_size == sizeof(MinuteRecord) &&
            hdr.max_records > 0 && hdr.max_records <= MAX_MINUTES &&
            hdr.count > 0 && hdr.count <= hdr.max_records &&
@@ -221,23 +223,12 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
                  path, (unsigned long)old_hdr.magic, (unsigned)old_hdr.record_size);
         return 0;
     }
-    if (old_hdr.version == HISTORY_VERSION && old_hdr.max_records >= target_max) {
-        // Already grown; a leftover copy here is only wasted space.
-        if (remove(bak_path.c_str()) == 0)
-            ESP_LOGI(TAG_LFS, "LFS: reclaimed %s left behind by an interrupted migration", bak_path.c_str());
-        return 1;
-    }
-    if (old_hdr.version != 1 || old_hdr.max_records == 0 || old_hdr.max_records >= target_max) {
-        ESP_LOGE(TAG_LFS, "LFS: %s is version %u with %lu slots — not a growable v1 ring, left untouched",
-                 path, (unsigned)old_hdr.version, (unsigned long)old_hdr.max_records);
-        return -1;
-    }
-    ESP_LOGI(TAG_LFS, "LFS: growing the minute ring %lu → %lu records (%lu stored)",
-             (unsigned long)old_hdr.max_records, (unsigned long)target_max, (unsigned long)old_hdr.count);
-
-    // A leftover copy means the previous attempt died before its seal.
+    // A cut-off attempt leaves the records in the copy and only a header in the ring, so the
+    // copy has to be looked at before anything decides the ring is already grown.
     CircularFileHeader bak_hdr{};
-    if (read_file(bak_path.c_str(), &bak_hdr, sizeof(bak_hdr))) {
+    if (read_file(bak_path.c_str(), &bak_hdr, sizeof(bak_hdr)) &&
+        bak_hdr.magic == HISTORY_MAGIC && bak_hdr.record_size == record_size &&
+        bak_hdr.max_records > 0 && bak_hdr.count > old_hdr.count) {
         ESP_LOGW(TAG_LFS, "LFS: resuming an interrupted migration from %s (%lu records)",
                  bak_path.c_str(), (unsigned long)bak_hdr.count);
         remove(path);
@@ -246,7 +237,20 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
             return -7;
         }
         old_hdr = bak_hdr;
+    } else if (remove(bak_path.c_str()) == 0) {
+        ESP_LOGI(TAG_LFS, "LFS: reclaimed %s left behind by an interrupted migration", bak_path.c_str());
     }
+
+    // Any smaller ring is growable, whichever version stamped it: a restore adopts the
+    // geometry in force, which can be a small one.
+    if (old_hdr.max_records == 0 || old_hdr.max_records >= target_max) {
+        if (old_hdr.max_records >= target_max) return 1;
+        ESP_LOGE(TAG_LFS, "LFS: %s is version %u with %lu slots — not a growable ring, left untouched",
+                 path, (unsigned)old_hdr.version, (unsigned long)old_hdr.max_records);
+        return -1;
+    }
+    ESP_LOGI(TAG_LFS, "LFS: growing the minute ring %lu → %lu records (%lu stored)",
+             (unsigned long)old_hdr.max_records, (unsigned long)target_max, (unsigned long)old_hdr.count);
 
     size_t head  = old_hdr.head % old_hdr.max_records;
     size_t count = std::min((size_t)old_hdr.count, (size_t)old_hdr.max_records);
@@ -500,6 +504,9 @@ void EcodanDashboard::setup_lfs() {
                 ESP_LOGW(TAG_LFS, "LFS: dropped the ring a finished restore left behind");
             }
         }
+        // An upload cut off before its swap holds the blocks the ring growth asks for.
+        if (remove(LFS_MINUTES_IMPORT_PATH) == 0)
+            ESP_LOGW(TAG_LFS, "LFS: dropped a minute restore that never finished uploading");
     }
 
     lfs_helper::init_circular_file(LFS_MINUTES_PATH, sizeof(MinuteRecord),
@@ -571,9 +578,11 @@ void EcodanDashboard::run_deferred_lfs_work_() {
 
     const uint32_t t0 = millis();
     const uint32_t heap_before = esp_get_free_heap_size();
+    this->lfs_resizing_ = true;   // the ring is renamed away for as long as this runs
     const int res = lfs_helper::migrate_v1_to_v2(LFS_MINUTES_PATH, sizeof(MinuteRecord), MAX_MINUTES);
+    this->lfs_resizing_ = false;
 
-    if (res == 2 || res == 3) {
+    if (res == 3) {
         // Adopt the geometry under the append mutex; RAM-buffered records ride on the end.
         CircularFileHeader hdr{};
         if (!lfs_helper::read_file(LFS_MINUTES_PATH, &hdr, sizeof(hdr))) {
@@ -582,10 +591,13 @@ void EcodanDashboard::run_deferred_lfs_work_() {
                    xSemaphoreTake(this->history_mutex_, pdMS_TO_TICKS(500)) != pdTRUE) {
             ESP_LOGE(TAG_LFS, "LFS: history_mutex_ busy while adopting the grown ring — retrying");
         } else {
+            // Records already snapshotted for the file belong at the sealed head too.
             const size_t buffered = this->lfs_write_buf_count_;
+            const size_t snap     = this->lfs_flush_snap_count_;
             this->history_max_   = hdr.max_records;
-            this->history_head_  = (hdr.head + buffered) % this->history_max_;
-            this->history_count_ = std::min((size_t)hdr.count + buffered, this->history_max_);
+            this->history_head_  = (hdr.head + snap + buffered) % this->history_max_;
+            this->history_count_ = std::min((size_t)hdr.count + snap + buffered, this->history_max_);
+            this->lfs_flush_write_pos_ = hdr.head % this->history_max_;
             xSemaphoreGive(this->history_mutex_);
             this->lfs_deferred_pending_ = false;
             ESP_LOGI(TAG_LFS, "LFS: %lu days of minute history active (%zu records, head=%zu) — %lu ms, heap %lu → %lu",
@@ -770,6 +782,7 @@ bool EcodanDashboard::begin_minute_import_() {
 
     if (!this->lfs_mounted_)        return refuse(this->lfs_reason_);
     if (this->history_max_ == 0)    return refuse("the minute ring is not initialised");
+    if (this->lfs_resizing_)        return refuse("the minute ring is being resized");
     if (!lfs_helper::minute_dump_header_ok(imp.hdr))
         return refuse("the file is not an Asgard minute backup");
 

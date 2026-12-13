@@ -641,6 +641,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
 
   bool              lfs_mounted_{false}; 
   bool              lfs_deferred_pending_{false};
+  bool              lfs_resizing_{false};      // ring rename+copy in progress, readers must stay off
   uint32_t          lfs_row_addr_{0};    // the table's history row, 0 = no such row
   uint32_t          lfs_row_size_{0};
   uint32_t          lfs_used_addr_{0};   // the partition history really mounted on
