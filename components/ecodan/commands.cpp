@@ -353,7 +353,15 @@ namespace ecodan
         {
             return true;
         }
-        
+
+        // A SET keeps its distance from a service-code exchange: its SET_RES is
+        // attributed by ordering. GET answers self-identify, so polls keep flowing.
+        if (requestCodesEnabled && activeRequestCode != Status::REQUEST_CODE::NONE &&
+            cmdQueue.front().message.type() == MsgType::SET_CMD)
+        {
+            return true;
+        }
+
         QueuedCommand& pending_cmd = cmdQueue.front();
         const unsigned long CMD_TIMEOUT_MS = 1000;
         if (pending_cmd.last_sent_time != 0 && (millis() - pending_cmd.last_sent_time < CMD_TIMEOUT_MS)) {
