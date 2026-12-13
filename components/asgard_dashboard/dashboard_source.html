@@ -223,7 +223,7 @@ header {
   .log-warn { color: var(--warn); }
   .log-error { color: var(--danger); font-weight: bold; }
   .log-raw { color: var(--text2); }
-  .time-tag { color: var(--accent); opacity:0.7; min-width: 60px;}
+  .time-tag { color: var(--accent); opacity:0.7; min-width: 92px;}
 
   .toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg2); border: 1px solid var(--accent3); color: var(--accent3); font-family: var(--mono); font-size: 11px; padding: 9px 14px; border-radius: 8px; opacity: 0; transform: translateY(8px); transition: all 0.3s; z-index: 999; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateY(0); }
@@ -3755,7 +3755,8 @@ function processStringLog(text) {
 }
 
 function appendLogLine(text, cssClass) {
-  const timeStr = new Date().toLocaleTimeString([], { hour12: false });
+  // fractionalSecondDigits:3 -> h:m:s.mmm; uart frame gaps are sub-second.
+  const timeStr = new Date().toLocaleTimeString([], { hour12: false, fractionalSecondDigits: 3 });
   
   logBuffer.push(`[${timeStr}] ${text}`);
   if (logBuffer.length > MAX_LOG_LINES) {
