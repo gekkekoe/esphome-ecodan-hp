@@ -104,7 +104,7 @@ Asgard is provided under a strict home-use agreement. By using the Asgard softwa
 | ![Top](./img/case-top.png) | ![Front](./img/case-front.png) | ![Side](./img/case-side.png) | ![PCB](./img/case-pcb.png) |
 | *USB-C on the side* | *HP: CN105 to heat pump* | *R1: first 2 inputs for relay 1* | |
 | *Reset button on top* | *SL/PX: CN105 to MelCloud/Procon* | *R2: last 2 inputs for relay 2* | |
-| | | *One Wire: 3/P=Power, X=data, G=GND* | |
+| | | *One Wire: 3/P=Power, X/S=data, G=GND* | |
 
 <small>* Left to right orientation</small>
 
@@ -116,7 +116,7 @@ Asgard is provided under a strict home-use agreement. By using the Asgard softwa
 4. **Boot/Reset Buttons** — used for manual flashing (recovery mode).
 5. **Temp Sensor Header** *(optional)* — for a wired Dallas DS18B20 sensor:
    - **3 / P:** One Wire power
-   - **X:** One Wire data
+   - **X / S:** One Wire data
    - **G:** One Wire GND
 
    <small>If your case is marked **3**, the power pin is 3.3 V. If it is marked **P**, the power pin is 5 V.</small>
