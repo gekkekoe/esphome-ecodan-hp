@@ -134,7 +134,7 @@ namespace ecodan
         // Slave frames outrank our own polling, but never the command whose
         // answer is still on the wire.
         const int ahead = (!cmdQueue.empty() && cmdQueue.front().last_sent_time != 0) ? 1 : 0;
-        cmdQueue.insert(cmdQueue.begin() + ahead, QueuedCommand{std::move(msg), 0, 0, SLAVE_CMD_RETRIES});
+        cmdQueue.insert(cmdQueue.begin() + ahead, QueuedCommand{std::move(msg), 0, 0, SLAVE_CMD_RETRIES, true});
     }
 
 } // namespace ecodan

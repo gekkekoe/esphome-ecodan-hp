@@ -355,9 +355,11 @@ namespace ecodan
         }
 
         // A SET keeps its distance from a service-code exchange: its SET_RES is
-        // attributed by ordering. GET answers self-identify, so polls keep flowing.
+        // attributed by ordering. Slave frames wait too, GETs included: the FTC
+        // drops its outdoor unit fetch when another request comes between the
+        // asks. Held frames stay queued, unsent, without spending retries.
         if (requestCodesEnabled && activeRequestCode != Status::REQUEST_CODE::NONE &&
-            cmdQueue.front().message.type() == MsgType::SET_CMD)
+            (cmdQueue.front().message.type() == MsgType::SET_CMD || cmdQueue.front().from_slave))
         {
             return true;
         }
