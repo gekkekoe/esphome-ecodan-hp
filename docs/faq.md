@@ -66,7 +66,7 @@ Suspect a bug or unexpected behavior caused by this firmware? Open a discussion 
 
 Logs are written for me as the developer. You are welcome to read and monitor them, but I don't provide line-by-line explanations of what every log message means.
 
-## 7. Buffer Tanks: Why does the flow temperature rise automatically (AA/Odin), and how do I balance primary vs. secondary?
+## 9. Buffer Tanks: Why does the flow temperature rise automatically (AA/Odin), and how do I balance primary vs. secondary?
 
 Short cycling happens when the heat pump delivers more thermal power (kW) into the buffer than the secondary distribution side (underfloor heating, radiators, fan coils) can absorb. Every heatpump as a minimal output kW given a flow temp and ambient temp. Larger units generally have a higher minimal output.
 
