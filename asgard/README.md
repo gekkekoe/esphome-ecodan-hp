@@ -23,6 +23,9 @@
   <h2>Order via the links/buttons below:</h2>
 
   ⚠️ **Asgard and Odin are currently in stock** <br>
+
+  ⚠️ **Asgard units with Procon support are temporarily OUT OF STOCK — please contact us via email (`asgard at iloki dot nl`) for more information**
+  
   ⚠️ **Due to regulation (PPWR), shipping to EU countries other than NL has been [suspended](https://github.com/gekkekoe/esphome-ecodan-hp/discussions/399)**
 
 
