@@ -40,6 +40,7 @@ namespace ecodan
         int retries = 0;
         unsigned long last_sent_time = 0;
         int max_retries = 30;   // slave frames give up long before our own polling
+        bool from_slave = false;  // queued by handle_proxy_message
     };
 
     class EcodanHeatpump : public PollingComponent {

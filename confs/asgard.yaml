@@ -65,7 +65,6 @@ esp32:
       CONFIG_ESP_TASK_WDT_TIMEOUT_S: "60"
 
 <<: !include asgard-sensors.yaml
-<<: !include slave.yaml
 <<: !include odin-forwarder.yaml
 
 packages:
@@ -73,6 +72,8 @@ packages:
  thermostat-room-1: ${ z2_thermostat if z2_enabled else {} }
  dashboard-z1: !include asgard-dashboard-z1.yaml
  odin-settings: !include odin-settings.yaml
+ # a package, not a << merge: asgard-sensors.yaml already has switch/select keys
+ slave: !include slave.yaml
  dashboard-z2: ${ z2_dashboard if z2_enabled else {} }
  odin-z2: ${ z2_odin_forwarder if z2_enabled else {} }
 
