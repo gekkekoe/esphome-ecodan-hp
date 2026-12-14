@@ -32,6 +32,9 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
 
 void repair_head(const char* path, size_t max_records,
                  size_t& head, size_t& count);
+// Re-anchor a day ring's head and count on the records that carry a day.
+void repair_daily_ring(const char* path, size_t max_records,
+                       size_t& head, size_t& count);
 
 // Stamp an export container as an Asgard minute dump (see MINUTE_DUMP_TAG).
 void tag_minute_dump(CircularFileHeader& hdr);

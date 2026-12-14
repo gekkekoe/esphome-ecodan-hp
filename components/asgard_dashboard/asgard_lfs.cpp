@@ -151,14 +151,14 @@ bool init_circular_file(const char* path, uint16_t record_size, uint32_t target_
 }
 
 // Re-sync head/count with the data area; see the declaration in asgard_lfs.h.
-void repair_head(const char* path, size_t max_records,
+void repair_head(const char* path, size_t max_records, size_t record_size,
                  size_t& head, size_t& count) {
     FILE* f = fopen(path, "rb");
     if (!f) return;
 
     auto ts_at = [&](size_t idx) -> uint32_t {
         uint32_t ts = 0;
-        if (fseek(f, (long)(LFS_DATA_OFFSET + idx * sizeof(MinuteRecord)), SEEK_SET) != 0) return 0;
+        if (fseek(f, (long)(LFS_DATA_OFFSET + idx * record_size), SEEK_SET) != 0) return 0;
         if (fread(&ts, sizeof(ts), 1, f) != 1) return 0;
         return ts;
     };
@@ -186,6 +186,49 @@ void repair_head(const char* path, size_t max_records,
         if (count > max_records) count = max_records;
     }
     ESP_LOGI(TAG_LFS, "LFS: %s bookmark was %zu record(s) stale, head corrected", path, advance);
+}
+
+void repair_daily_ring(const char* path, size_t max_records, size_t& head, size_t& count) {
+    if (max_records == 0) return;
+    FILE* f = fopen(path, "r+b");
+    if (!f) return;
+
+    std::vector<DailyPerfRecord> all(max_records);
+    fseek(f, LFS_DATA_OFFSET, SEEK_SET);
+    const size_t read = fread(all.data(), sizeof(DailyPerfRecord), max_records, f);
+    if (read == 0) { fclose(f); return; }
+
+    // Only slots a day was written into count: a fresh ring is zero-filled.
+    std::vector<DailyPerfRecord> keep;
+    for (size_t i = 0; i < read; i++)
+        if (all[i].day_ts != 0) keep.push_back(all[i]);
+    std::sort(keep.begin(), keep.end(),
+              [](const DailyPerfRecord& a, const DailyPerfRecord& b) { return a.day_ts < b.day_ts; });
+    const size_t k = keep.size();
+
+    bool laid_out = (k == count);
+    for (size_t i = 1; laid_out && i <= k; i++) {   // i-th newest of both must agree
+        const size_t slot = (head + max_records - i) % max_records;
+        if (memcmp(&all[slot], &keep[k - i], sizeof(DailyPerfRecord)) != 0) laid_out = false;
+    }
+    if (laid_out) { fclose(f); return; }
+
+    fseek(f, LFS_DATA_OFFSET, SEEK_SET);
+    fwrite(keep.data(), sizeof(DailyPerfRecord), k, f);
+    CircularFileHeader hdr{};
+    fseek(f, 0, SEEK_SET);
+    if (fread(&hdr, sizeof(hdr), 1, f) == 1 && hdr.max_records > 0) {
+        hdr.head  = (uint32_t)(k % hdr.max_records);
+        hdr.count = (uint32_t)k;
+        fseek(f, 0, SEEK_SET);
+        fwrite(&hdr, sizeof(hdr), 1, f);
+    }
+    fclose(f);
+
+    head  = k % max_records;
+    count = k;
+    ESP_LOGW(TAG_LFS, "LFS: %s held %zu dated day(s) among %zu slots - head and count re-anchored",
+             path, k, max_records);
 }
 
 // ── Minute dump container: oldest-first records behind a ring header, stamped in reserved[] ──
@@ -254,7 +297,7 @@ int migrate_v1_to_v2(const char* path, uint16_t record_size, uint32_t target_max
 
     size_t head  = old_hdr.head % old_hdr.max_records;
     size_t count = std::min((size_t)old_hdr.count, (size_t)old_hdr.max_records);
-    repair_head(path, old_hdr.max_records, head, count);
+    repair_head(path, old_hdr.max_records, record_size, head, count);
 
     size_t total_bytes = 0, used_bytes = 0;
     if (esp_littlefs_info("history", &total_bytes, &used_bytes) != ESP_OK ||
@@ -516,11 +559,13 @@ void EcodanDashboard::setup_lfs() {
     // task), so records flushed after it are newer than it knows. Find the real
     // head before anything reads or writes: resuming at the bookmark would
     // overwrite the newest records of the last hour instead of the oldest.
-    lfs_helper::repair_head(LFS_MINUTES_PATH, history_max_, history_head_, history_count_);
+    lfs_helper::repair_head(LFS_MINUTES_PATH, history_max_, sizeof(MinuteRecord),
+                            history_head_, history_count_);
 
     lfs_helper::init_circular_file(LFS_DAILY_PATH, sizeof(DailyPerfRecord),
                                    MAX_DAILY, daily_max_, daily_head_, daily_count_);
-    lfs_helper::repair_head(LFS_DAILY_PATH, daily_max_, daily_head_, daily_count_);
+    // repair_head strides by minute records: on 28-byte days it read floats as timestamps.
+    lfs_helper::repair_daily_ring(LFS_DAILY_PATH, daily_max_, daily_head_, daily_count_);
 
     // Deferred to lfs_task_: an upgrade must never roll back over the growth.
     this->lfs_boot_ms_ = millis();

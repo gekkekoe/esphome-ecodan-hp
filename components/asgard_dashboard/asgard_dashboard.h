@@ -617,6 +617,8 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   size_t            daily_count_{0};
   int32_t           last_perf_day_{-1};
   float             perf_day_total_[6] = {NAN,NAN,NAN,NAN,NAN,NAN};
+  float             perf_last_seen_[6] = {NAN,NAN,NAN,NAN,NAN,NAN};
+  float             perf_day_end_[6] = {-1.0f,-1.0f,-1.0f,-1.0f,-1.0f,-1.0f};  // value at the register's fall, -1 = none
   bool              perf_pending_{false};
   float             perf_cand_[6] = {0,0,0,0,0,0};
   uint32_t          perf_pending_day_ts_{0};

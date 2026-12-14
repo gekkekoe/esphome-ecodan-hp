@@ -1689,6 +1689,14 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
 
   auto value_or = [](float x) -> float { return std::isnan(x) ? 0.0f : std::max(x, 0.0f); };
 
+  // The six registers do not close at the same minute, so each day is closed per channel at its own fall.
+  for (int i = 0; i < 6; i++) {
+    if (std::isnan(v[i])) continue;
+    if (!std::isnan(perf_last_seen_[i]) && value_or(v[i]) + 0.05f < perf_last_seen_[i])
+      perf_day_end_[i] = perf_last_seen_[i];
+    perf_last_seen_[i] = v[i];
+  }
+
   if (last_perf_day_ < 0) {
     last_perf_day_ = day_key;
     for (int i = 0; i < 6; i++) perf_day_total_[i] = value_or(v[i]);
@@ -1696,12 +1704,18 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
   }
 
   if (perf_pending_) {
+    // The day is through when every answering channel has seen its register fall.
     float tot_cand = 0.0f, tot_v = 0.0f;
-    for (int i = 0; i < 6; i++) { tot_cand += perf_cand_[i]; tot_v += value_or(v[i]); }
-    const bool dropped  = (tot_v + 0.05f < tot_cand);
+    bool all_fell = true;
+    for (int i = 0; i < 6; i++) {
+      // A channel holding nothing (cooling at 0) has no register to wait for.
+      if (!std::isnan(v[i]) && perf_day_end_[i] < 0.0f && perf_cand_[i] > 0.2f) all_fell = false;
+      tot_cand += perf_cand_[i];
+      tot_v += value_or(v[i]);
+    }
     const bool quiet    = (tot_cand < 0.2f && tot_v < 0.2f);
     const bool too_late = (millis() - perf_pending_since_ > 6u * 3600u * 1000u);
-    if (!dropped && !quiet && !too_late) {
+    if (!all_fell && !quiet && !too_late) {
       for (int i = 0; i < 6; i++)
         if (!std::isnan(v[i])) perf_cand_[i] = std::max(perf_cand_[i], value_or(v[i]));
       return;
@@ -1709,7 +1723,8 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
 
     DailyPerfRecord rec{};
     rec.day_ts = perf_pending_day_ts_;
-    memcpy(rec.values, perf_cand_, sizeof(rec.values));
+    for (int i = 0; i < 6; i++)
+      rec.values[i] = perf_day_end_[i] >= 0.0f ? perf_day_end_[i] : perf_cand_[i];
 
     bool wrote = false;
     if (history_mutex_ != NULL &&
@@ -1737,13 +1752,16 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
     }
     ESP_LOGI(TAG, "daily perf %s (%s): h %.1f/%.1f c %.1f/%.1f dhw %.1f/%.1f kWh",
              wrote ? "stored" : "LOST",
-             dropped ? "reset seen" : (quiet ? "quiet day" : "6h cap"),
+             all_fell ? "register fell" : (quiet ? "quiet day" : "6h cap"),
              rec.values[0], rec.values[1], rec.values[2],
              rec.values[3], rec.values[4], rec.values[5]);
 
     perf_pending_ = false;
     last_perf_day_ = day_key;
-    for (int i = 0; i < 6; i++) perf_day_total_[i] = value_or(v[i]);
+    for (int i = 0; i < 6; i++) {
+      perf_day_end_[i] = -1.0f;   // the next fall closes the next day
+      perf_day_total_[i] = value_or(v[i]);
+    }
     return;
   }
 
