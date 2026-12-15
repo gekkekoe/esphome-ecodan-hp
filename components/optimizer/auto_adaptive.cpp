@@ -213,7 +213,7 @@ namespace esphome
                 auto mz = status.MultiZoneStatus;
                 if (i == 0 && (mz == 0 || mz == 3)) is_heating_active = false;
                 if (i == 1 && (mz == 0 || mz == 2)) is_heating_active = false;
-                if (status.has_independent_zone_temps() && (status.WaterPump2Active || status.WaterPump3Active))
+                if (status.zone_pump_running(zone))
                     is_heating_active = true;
             }
 
@@ -260,8 +260,8 @@ namespace esphome
                 "Z%d target_delta=%.2f cold_factor=%.2f dyn_min=%.2f eff_range=%.2f error_factor=%.2f boost=%.2f linear=%d",
                 (i + 1), target_delta, cold_factor, dynamic_min, effective_error_range, error_factor, smart_boost, use_linear);
 
-            // don't enforce is_heating_active, since some setup rely on flow temp diff, to start the heating
-            if (is_heating_mode) {
+            // Only the zone the pump is heating gets a setpoint: is_heating_active is the running heat mode narrowed to this zone by the byte or its own pump.
+            if (is_heating_mode && is_heating_active) {
                 out_flow_heat = this->calculate_heating_flow_(
                     i, status, prof, set_point_reached,
                     cold_factor, actual_outside_temp,
@@ -419,21 +419,26 @@ namespace esphome
             bool cooling_demand = flows_cool[0] < 100.0f || flows_cool[1] < 100.0f;
 
             if (status.has_independent_zone_temps()) {
+                // A zone that computed nothing still holds its placeholder: 0.0 (or 100.0) must not reach the pump.
                 if (heating_demand) {
-                    if (status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_1) &&
+                    if (flows_heat[0] > 0.0f &&
+                        status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_1) &&
                         status.Zone1FlowTemperatureSetPoint != flows_heat[0])
                         set_flow_temp(flows_heat[0], OptimizerZone::ZONE_1);
 
-                    if (max_zones > 1 && status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_2) &&
+                    if (max_zones > 1 && flows_heat[1] > 0.0f &&
+                        status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_2) &&
                         status.Zone2FlowTemperatureSetPoint != flows_heat[1])
                         set_flow_temp(flows_heat[1], OptimizerZone::ZONE_2);
 
                 } else if (cooling_demand) {
-                    if (status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_1) &&
+                    if (flows_cool[0] < 100.0f &&
+                        status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_1) &&
                         status.Zone1FlowTemperatureSetPoint != flows_cool[0])
                         set_flow_temp(flows_cool[0], OptimizerZone::ZONE_1);
 
-                    if (status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_2) &&
+                    if (flows_cool[1] < 100.0f &&
+                        status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_2) &&
                         status.Zone2FlowTemperatureSetPoint != flows_cool[1])
                         set_flow_temp(flows_cool[1], OptimizerZone::ZONE_2);
                 }
