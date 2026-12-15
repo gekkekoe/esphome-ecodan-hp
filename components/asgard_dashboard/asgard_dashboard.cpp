@@ -1683,48 +1683,13 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
   const float v[6] = { get(heating_consumed_), get(heating_produced_),
                        get(cooling_consumed_), get(cooling_produced_),
                        get(dhw_consumed_),     get(dhw_delivered_) };
-  bool any_valid = false;
-  for (float x : v) if (!std::isnan(x)) any_valid = true;
-  if (!any_valid) return;
+  DailyClose closing{};
+  if (!daily_perf_.observe(day_key, (uint32_t) ts, secs_today, v, &closing)) return;
 
-  auto value_or = [](float x) -> float { return std::isnan(x) ? 0.0f : std::max(x, 0.0f); };
-
-  // The six registers do not close at the same minute, so each day is closed per channel at its own fall.
-  for (int i = 0; i < 6; i++) {
-    if (std::isnan(v[i])) continue;
-    if (!std::isnan(perf_last_seen_[i]) && value_or(v[i]) + 0.05f < perf_last_seen_[i])
-      perf_day_end_[i] = perf_last_seen_[i];
-    perf_last_seen_[i] = v[i];
-  }
-
-  if (last_perf_day_ < 0) {
-    last_perf_day_ = day_key;
-    for (int i = 0; i < 6; i++) perf_day_total_[i] = value_or(v[i]);
-    return;
-  }
-
-  if (perf_pending_) {
-    // The day is through when every answering channel has seen its register fall.
-    float tot_cand = 0.0f, tot_v = 0.0f;
-    bool all_fell = true;
-    for (int i = 0; i < 6; i++) {
-      // A channel holding nothing (cooling at 0) has no register to wait for.
-      if (!std::isnan(v[i]) && perf_day_end_[i] < 0.0f && perf_cand_[i] > 0.2f) all_fell = false;
-      tot_cand += perf_cand_[i];
-      tot_v += value_or(v[i]);
-    }
-    const bool quiet    = (tot_cand < 0.2f && tot_v < 0.2f);
-    const bool too_late = (millis() - perf_pending_since_ > 6u * 3600u * 1000u);
-    if (!all_fell && !quiet && !too_late) {
-      for (int i = 0; i < 6; i++)
-        if (!std::isnan(v[i])) perf_cand_[i] = std::max(perf_cand_[i], value_or(v[i]));
-      return;
-    }
-
+  {
     DailyPerfRecord rec{};
-    rec.day_ts = perf_pending_day_ts_;
-    for (int i = 0; i < 6; i++)
-      rec.values[i] = perf_day_end_[i] >= 0.0f ? perf_day_end_[i] : perf_cand_[i];
+    rec.day_ts = closing.day_ts;
+    for (int i = 0; i < 6; i++) rec.values[i] = closing.values[i];
 
     bool wrote = false;
     if (history_mutex_ != NULL &&
@@ -1750,32 +1715,14 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
       }
       xSemaphoreGive(history_mutex_);
     }
-    ESP_LOGI(TAG, "daily perf %s (%s): h %.1f/%.1f c %.1f/%.1f dhw %.1f/%.1f kWh",
-             wrote ? "stored" : "LOST",
-             all_fell ? "register fell" : (quiet ? "quiet day" : "6h cap"),
+    struct tm day_tm{};
+    time_t day_t = (time_t) closing.day_ts;
+    localtime_r(&day_t, &day_tm);
+    ESP_LOGI(TAG, "daily perf %s %04d-%02d-%02d: h %.1f/%.1f c %.1f/%.1f dhw %.1f/%.1f kWh",
+             wrote ? "stored" : "LOST", 1900 + day_tm.tm_year, 1 + day_tm.tm_mon, day_tm.tm_mday,
              rec.values[0], rec.values[1], rec.values[2],
              rec.values[3], rec.values[4], rec.values[5]);
-
-    perf_pending_ = false;
-    last_perf_day_ = day_key;
-    for (int i = 0; i < 6; i++) {
-      perf_day_end_[i] = -1.0f;   // the next fall closes the next day
-      perf_day_total_[i] = value_or(v[i]);
-    }
-    return;
   }
-
-  if (day_key == last_perf_day_) {
-    for (int i = 0; i < 6; i++)
-      if (!std::isnan(v[i])) perf_day_total_[i] = std::max(perf_day_total_[i], value_or(v[i]));
-    return;
-  }
-
-  for (int i = 0; i < 6; i++) perf_cand_[i] = value_or(perf_day_total_[i]);
-  perf_pending_day_ts_ = (uint32_t)(ts - secs_today - 86400);
-  perf_pending_since_ = millis();
-  perf_pending_ = true;
-  ESP_LOGI(TAG, "daily perf: date rolled over, watching for yesterday's final totals");
 }
 
 void EcodanDashboard::handle_daily_request_(AsyncWebServerRequest *request) {

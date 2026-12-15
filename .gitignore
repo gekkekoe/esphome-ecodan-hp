@@ -18,3 +18,7 @@ components/asgard_dashboard/__pycache__/*
 secrets.yaml
 .python-version
 *.DS_Store
+
+# coverage leftovers from a hand-run instrumented test binary
+*.profraw
+*.profdata
