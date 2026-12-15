@@ -442,6 +442,16 @@ namespace ecodan
             return true;
         }
 
+        // Idle for this zone: the byte does not name it and its own pump stands still.
+        bool zone_is_idle(Zone zone) const {
+            if (!has_2zones())
+                return false;
+
+            auto mz_names_zone = zone == Zone::ZONE_1 ? (MultiZoneStatus == 1 || MultiZoneStatus == 2)
+                                                      : (MultiZoneStatus == 1 || MultiZoneStatus == 3);
+            return !mz_names_zone && !zone_pump_running(zone);
+        }
+
         bool zone_pump_running(Zone zone) const {
             if (!has_independent_zone_temps())
                 return false;

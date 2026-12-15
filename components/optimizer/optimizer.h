@@ -149,7 +149,10 @@ namespace esphome
       bool  is_post_dhw_window(const ecodan::Status &status);
       bool  is_compressor_active(const ecodan::Status &status);
       float clamp_flow_temp(float flow, float min_temp, float max_temp);
-      float enforce_step_limit(const ecodan::Status &status, float actual_flow, float calculated_flow, bool is_cooling_mode);
+      float enforce_step_limit(const ecodan::Status &status, OptimizerZone zone, float calculated_flow, bool is_cooling_mode);
+      bool  other_zone_carries_run_(const ecodan::Status &status, OptimizerZone zone, bool is_cooling_mode);
+      bool  zone_in_play_(const ecodan::Status &status, OptimizerZone zone, bool is_cooling_mode);
+      bool  zone_or_other_in_play_(const ecodan::Status &status, OptimizerZone zone, bool is_cooling_mode);
       float resolve_room_temp_(OptimizerZone zone, int *answered);
       bool  vt_is_off_(OptimizerZone zone);
       bool  odin_room_gate_(OptimizerZone zone, float *value, float *age, float *max_age);

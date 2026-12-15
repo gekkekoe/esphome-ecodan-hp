@@ -131,7 +131,7 @@ namespace esphome
             }   
             else {
                 bool cooling_mode = is_cooling_mode(status, zone);
-                adjusted_flow = enforce_step_limit(status, this->step_limit_feed(zone), current_flow_setpoint, cooling_mode);
+                adjusted_flow = enforce_step_limit(status, zone, current_flow_setpoint, cooling_mode);
             }
     
             if (adjusted_flow != current_flow_setpoint)

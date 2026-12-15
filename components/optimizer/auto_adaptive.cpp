@@ -203,19 +203,14 @@ namespace esphome
             }
             auto heating_type_index = this->state_.heating_system_type->active_index().value_or(0);
 
-            bool is_heating_mode   = status.is_auto_adaptive_heating(zone);
-            bool is_heating_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::HEAT_ON;
-            bool is_cooling_mode   = status.has_cooling() && status.is_auto_adaptive_cooling(zone);
-            bool is_cooling_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::COOL_ON;
+            const OptimizerZone opt_zone = (i == 0) ? OptimizerZone::ZONE_1 : OptimizerZone::ZONE_2;
 
-            // Multi-zone heating active refinement
-            if (is_heating_active && status.has_2zones()) {
-                auto mz = status.MultiZoneStatus;
-                if (i == 0 && (mz == 0 || mz == 3)) is_heating_active = false;
-                if (i == 1 && (mz == 0 || mz == 2)) is_heating_active = false;
-                if (status.zone_pump_running(zone))
-                    is_heating_active = true;
-            }
+            bool is_heating_mode   = status.is_auto_adaptive_heating(zone);
+            bool is_heating_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::HEAT_ON &&
+                                     this->zone_or_other_in_play_(status, opt_zone, false);
+            bool is_cooling_mode   = status.has_cooling() && status.is_auto_adaptive_cooling(zone);
+            bool is_cooling_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::COOL_ON &&
+                                     this->zone_or_other_in_play_(status, opt_zone, true);
 
             if (!is_heating_mode && !is_cooling_mode) return;
 
@@ -260,7 +255,6 @@ namespace esphome
                 "Z%d target_delta=%.2f cold_factor=%.2f dyn_min=%.2f eff_range=%.2f error_factor=%.2f boost=%.2f linear=%d",
                 (i + 1), target_delta, cold_factor, dynamic_min, effective_error_range, error_factor, smart_boost, use_linear);
 
-            // Only the zone the pump is heating gets a setpoint: is_heating_active is the running heat mode narrowed to this zone by the byte or its own pump.
             if (is_heating_mode && is_heating_active) {
                 out_flow_heat = this->calculate_heating_flow_(
                     i, status, prof, set_point_reached,

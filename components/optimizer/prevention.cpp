@@ -38,7 +38,7 @@ namespace esphome
                 base_setpoint = NAN;
 
             // if step limited did nothing, then boosting is not needed anymore if it was applied
-            float step_limited = this->enforce_step_limit(status, step_feed, live_setpoint, is_cooling);
+            float step_limited = this->enforce_step_limit(status, zone, live_setpoint, is_cooling);
             bool boosting = (step_limited != live_setpoint);
 
             if (boosting)
@@ -51,10 +51,21 @@ namespace esphome
             }
             else if (!isnan(base_setpoint))
             {
-                // Back within 1.0°C of the feed: nothing left to raise. The value already applied
-                // stays for the rest of the run; on_compressor_stop() puts the original back.
-                ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d (%s): boost no longer needed (actual feed %.1f°C), holding until the run ends (original %.1f°C)",
-                    static_cast<uint8_t>(zone), is_cooling ? "cooling" : "heating", step_feed, base_setpoint);
+                if (this->other_zone_carries_run_(status, zone, is_cooling))
+                {
+                    // The other zone is taking the heat: hand the original setpoint back now.
+                    ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d (%s): boost released, Z%d carries the run (actual feed %.1f°C)",
+                        static_cast<uint8_t>(zone), is_cooling ? "cooling" : "heating",
+                        zone == OptimizerZone::ZONE_1 ? 2 : 1, step_feed);
+                    this->clear_predictive_boost_(zone, true);
+                    return;
+                }
+                else
+                {
+                    // Back within 1.0°C of the feed: the applied value stays until on_compressor_stop() puts the original back.
+                    ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d (%s): boost no longer needed (actual feed %.1f°C), holding until the run ends (original %.1f°C)",
+                        static_cast<uint8_t>(zone), is_cooling ? "cooling" : "heating", step_feed, base_setpoint);
+                }
             }
 
             // Inside a post-DHW window the flow limits are not enforced
@@ -108,18 +119,23 @@ namespace esphome
                 return;
             }
 
-            if (status.is_heating_active(esphome::ecodan::Zone::ZONE_1))
+            // A zone in flow control is guarded when the pump works for it or for the other one; both idle is left alone.
+            if (status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_1) &&
+                this->zone_or_other_in_play_(status, OptimizerZone::ZONE_1, false))
                 this->predictive_short_cycle_check_for_zone_(status, OptimizerZone::ZONE_1, false);
-            else if (status.is_cooling_active(esphome::ecodan::Zone::ZONE_1))
+            else if (status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_1) &&
+                     this->zone_or_other_in_play_(status, OptimizerZone::ZONE_1, true))
                 this->predictive_short_cycle_check_for_zone_(status, OptimizerZone::ZONE_1, true);
             else
-                this->clear_predictive_boost_(OptimizerZone::ZONE_1, true); // zone idle → restore + release
+                this->clear_predictive_boost_(OptimizerZone::ZONE_1, true); // nothing running for it → restore + release
 
             if (status.has_2zones())
             {
-                if (status.is_heating_active(esphome::ecodan::Zone::ZONE_2))
+                if (status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_2) &&
+                    this->zone_or_other_in_play_(status, OptimizerZone::ZONE_2, false))
                     this->predictive_short_cycle_check_for_zone_(status, OptimizerZone::ZONE_2, false);
-                else if (status.is_cooling_active(esphome::ecodan::Zone::ZONE_2))
+                else if (status.is_auto_adaptive_cooling(esphome::ecodan::Zone::ZONE_2) &&
+                         this->zone_or_other_in_play_(status, OptimizerZone::ZONE_2, true))
                     this->predictive_short_cycle_check_for_zone_(status, OptimizerZone::ZONE_2, true);
                 else
                     this->clear_predictive_boost_(OptimizerZone::ZONE_2, true);
