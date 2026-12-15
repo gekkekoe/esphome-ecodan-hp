@@ -212,8 +212,9 @@ namespace ecodan
             status.Zone2FlowTemperatureSetPoint = res.get_float16(7);
             status.LegionellaPreventionSetPoint = res.get_float16(9);
             status.DhwTemperatureDrop = res.get_float8_v2(11);
-            status.MaximumFlowTemperature = res.get_float8_v2(12);
-            status.MinimumFlowTemperature = res.get_float8_v2(13);
+
+            status.MaximumFlowTemperature = res[12] >= 40 ? res.get_float8_v2(12) : NAN;
+            status.MinimumFlowTemperature = res[13] >= 40 ? res.get_float8_v2(13) : NAN;
 
             publish_state("z1_room_temp_target", status.Zone1SetTemperature);
             publish_state("z2_room_temp_target", status.Zone2SetTemperature);
@@ -405,8 +406,8 @@ namespace ecodan
         {   
             status.WaterPump4Active = res[1] != 0;
             publish_state("status_water_pump_4", status.WaterPump4Active);
-            // byte 8 - Z1  Mixing valve step
-            status.MixingValveStep = res[8];   
+            // byte 8 - Z1  Mixing valve step (the heat pump's own valve is 0x0A byte 10)
+            status.MixingValveStepZ1 = res[8];   
             publish_state("mixing_valve_step_z1", static_cast<float>(status.MixingValveStepZ1));
             //ESP_LOGI(TAG, res.debug_dump_packet().c_str());
         }

@@ -21,7 +21,7 @@ namespace ecodan
         bool In5ThermostatRequest;
         bool In6ThermostatRequest;
         uint8_t OutputPower;
-        float ComputedOutputPower;
+        float ComputedOutputPower{0};
         uint8_t Controller;
 
         float Zone1SetTemperature{NAN};
@@ -32,8 +32,9 @@ namespace ecodan
         float Zone2RoomTemperature{NAN};
         float LegionellaPreventionSetPoint;
         float DhwTemperatureDrop;
-        uint8_t MaximumFlowTemperature;
-        uint8_t MinimumFlowTemperature;
+
+        float MaximumFlowTemperature = NAN;
+        float MinimumFlowTemperature = NAN;
         float OutsideTemperature{NAN};
         float HpFeedTemperature{NAN};
         float HpReturnTemperature{NAN};
@@ -178,12 +179,13 @@ namespace ecodan
         uint8_t CompressorFrequency {0};
         //uint8_t CompressorOperatingLevel {0};
         bool CompressorOn = false;
-        float EnergyConsumedHeating;
-        float EnergyConsumedCooling;
-        float EnergyDeliveredHeating;
-        float EnergyDeliveredCooling;
-        float EnergyConsumedDhw;
-        float EnergyDeliveredDhw;
+
+        float EnergyConsumedHeating{0};
+        float EnergyConsumedCooling{0};
+        float EnergyDeliveredHeating{0};
+        float EnergyDeliveredCooling{0};
+        float EnergyConsumedDhw{0};
+        float EnergyDeliveredDhw{0};
         float EnergyConsumedIncreasing{0};
 
         // Service codes
