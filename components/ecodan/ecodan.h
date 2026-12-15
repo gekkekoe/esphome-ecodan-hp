@@ -205,7 +205,7 @@ namespace ecodan
         bool shadow_connected();
         void serial_io_task();
         void process_serial_byte(uint8_t byte, Message& buffer, bool is_proxy_message);
-        void write_proxy_spaced(const uint8_t *data, size_t len);
+        void write_proxy(const uint8_t *data, size_t len);
         bool enqueue_proxy_msg(Message& msg);
         void handle_proxy_message(Message& msg);
         

@@ -22,3 +22,6 @@ secrets.yaml
 # coverage leftovers from a hand-run instrumented test binary
 *.profraw
 *.profdata
+
+# local tests
+/hosttest/
