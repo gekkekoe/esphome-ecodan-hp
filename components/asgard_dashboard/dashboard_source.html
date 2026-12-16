@@ -605,13 +605,18 @@ header {
     <div class="chart-legend" id="tempLegend">
         <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>Feed</div>
         <div class="legend-item"><div class="legend-dot" style="background:#00c8ff"></div>Return</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff0000"></div>Z1 Feed</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1e90ff"></div>Z1 Return</div>
         <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #ffb020 0 4px, transparent 4px 7px)"></div>Z1 Target</div>
-        <div class="legend-item" id="leg-z2"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #c084fc 0 4px, transparent 4px 7px)"></div>Z2 Target</div>
         <div class="legend-item"><div class="legend-dot" style="background:#ffff00"></div>Z1 Current</div>
-        <div class="legend-item" id="leg-z2-curr"><div class="legend-dot" style="background:#ff69b4"></div>Z2 Current</div>
         <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #00ffff 0 8px, transparent 8px 12px)"></div>Z1 Flow Setpoint</div>
+        <div class="legend-item" id="leg-z2-feed"><div class="legend-dot" style="background:#ff6666"></div>Z2 Feed</div>
+        <div class="legend-item" id="leg-z2-return"><div class="legend-dot" style="background:#ff2f92"></div>Z2 Return</div>
+        <div class="legend-item" id="leg-z2"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #c084fc 0 4px, transparent 4px 7px)"></div>Z2 Target</div>
+        <div class="legend-item" id="leg-z2-curr"><div class="legend-dot" style="background:#ff69b4"></div>Z2 Current</div>
         <div class="legend-item" id="leg-z2-flow"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #8a2be2 0 8px, transparent 8px 12px)"></div>Z2 Flow Setpoint</div>
         <div class="legend-item"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #ff8a65 0 4px, transparent 4px 7px)"></div>DHW Tank</div>
+        <div class="legend-item" id="leg-mix" style="display:none"><div class="legend-dot" style="background: repeating-linear-gradient(90deg, #8bc34a 0 4px, transparent 4px 7px)"></div>Mixing Tank</div>
       </div>
     </div>
     <div class="chart-container"><canvas id="tempChart"></canvas></div>
@@ -627,12 +632,6 @@ header {
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#7fff7f"></div>Legionella</div>
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#c084fc"></div>Defrost</div>
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ff0000"></div>Booster</div>
-      </div>
-      <div class="chart-legend" id="freqWaterLegend">
-        <div class="legend-item" data-ds="1"><div class="legend-dot" style="background:#ff0000"></div>Feed Z1</div>
-        <div class="legend-item" data-ds="2"><div class="legend-dot" style="background:#00c8ff"></div>Return Z1</div>
-        <div class="legend-item" data-ds="3"><div class="legend-dot" style="background:#ff6666"></div>Feed Z2</div>
-        <div class="legend-item" data-ds="4"><div class="legend-dot" style="background:#ff69b4"></div>Return Z2</div>
       </div>
       <!-- XMAS-TRAIN: the switch; xmasCheck() in the xmas script shows it between 1 December and 6 January -->
       <button class="log-btn" id="xmas-btn" style="padding: 2px 8px; font-size: 9px; display: none;" onclick="toggleXmas()" aria-pressed="false" title="Santa mode (easter egg): snow in this chart, and the Polar Express 4960 with Santa, buffer tanks and SUZ-SWM40s rides along its bottom edge. Click again to send the train home.">🚂 Santa: off</button>
@@ -939,16 +938,16 @@ header {
       <div class="condensation-warning" id="condensation-warning-z1">⚠ Cool Target Temperature can drive the flow temperature very low, creating a high risk of condensation on the emitters.</div>
       
       <div id="flow-z1-area" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
-        <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">Flow Climate Z1</div>
+        <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">Z1 Flow Climate</div>
         <div style="display:flex; align-items:flex-end; gap:14px; margin-bottom:10px;">
           <div><div class="stat-label">Current</div><div class="big-temp" style="font-size:32px" id="flow-z1-current">—<span>°C</span></div></div>
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('flow-z1-sp', -0.1)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="flow-z1-sp-val" onchange="manualInput('flow-z1-sp', this.value)"><button class="step-btn" onclick="step('flow-z1-sp', +0.1)">+</button></div></div>
         </div>
-        <button class="send-btn" id="btn-flow-z1" onclick="sendFlow('z1', this)" style="margin-bottom:0;">Apply Flow Z1</button>
+        <button class="send-btn" id="btn-flow-z1" onclick="sendFlow('z1', this)" style="margin-bottom:0;">Apply Z1 Flow</button>
       </div>
       
       <div class="ctrl-row" style="margin-top: 15px; border-bottom: none; padding-bottom: 0;">
-        <span class="ctrl-label param-label">Use Room Thermostat Z1<span class="tip-icon">?</span><span class="tip-box">Turn on when using MRC or Wireless thermostat without the virtual thermostat.</span></span>
+        <span class="ctrl-label param-label">Use Z1 Room Thermostat<span class="tip-icon">?</span><span class="tip-box">Turn on when using MRC or Wireless thermostat without the virtual thermostat.</span></span>
         <label class="toggle-wrap">
           <input type="checkbox" id="ui-room-z1" onchange="sendUI('z1', this.checked)">
           <span class="toggle-slider"></span>
@@ -957,7 +956,7 @@ header {
 
       <div id="virtual-z1-section" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
         <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 0;">
-          <span id="dot-z1" class="status-dot"></span>Virtual Thermostat Z1
+          <span id="dot-z1" class="status-dot"></span>Z1 Virtual Thermostat
         </div>
 
         <div class="ctrl-row"><span class="ctrl-label param-label">Thermostat Mode<span class="tip-icon">?</span><span class="tip-box">Heat/Cool/Off for the Virtual Thermostat below. Must match what the heat pump is actually doing — set to Off if you want to control the relay manually.</span></span><select class="ctrl-select" id="sel-z1-vmode" onchange="sendVMode('z1', this)"><option value="heat">Heat</option><option value="cool">Cool</option><option value="off">Off</option></select></div>
@@ -980,18 +979,18 @@ header {
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('z1-sp', -0.1)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="z1-sp-val" onchange="manualInput('z1-sp', this.value)"><button class="step-btn" onclick="step('z1-sp', +0.1)">+</button></div></div>
         </div>
         <div class="ctrl-row"><span class="ctrl-label param-label">Hysteresis<span class="tip-icon">?</span><span class="tip-box">Deadband around the setpoint before the Virtual Thermostat switches the heat pump on or off. Wider = fewer on/off cycles but more temperature swing; narrower = tighter control but more cycling.</span></span> &nbsp;<span id="z1-hyst-val" style="color:var(--accent);font-family:var(--mono)">—</span><input type="range" class="ctrl-range" id="z1-hyst" min="0.1" max="3.0" step="0.1" style="max-width:140px" oninput="hystInput('z1')"></div>
-        <button class="send-btn" id="btn-z1" onclick="sendZone('z1', this)" style="margin-bottom:0">Apply Virtual Thermostat Z1</button>
+        <button class="send-btn" id="btn-z1" onclick="sendZone('z1', this)" style="margin-bottom:0">Apply Z1 Virtual Thermostat</button>
       </div>
 
       <div id="room-z1-section" style="display:none; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
         <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">
-          <span id="dot-room-z1" class="status-dot"></span>Room Thermostat Z1
+          <span id="dot-room-z1" class="status-dot"></span>Z1 Room Thermostat
         </div>
         <div style="display:flex; align-items:flex-end; gap:14px; margin-bottom:10px;">
           <div><div class="stat-label">Current</div><div class="big-temp" style="font-size:32px" id="room-z1-current">—<span>°C</span></div></div>
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('room-z1-sp', -0.5)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="room-z1-sp-val" onchange="manualInput('room-z1-sp', this.value)"><button class="step-btn" onclick="step('room-z1-sp', +0.5)">+</button></div></div>
         </div>
-        <button class="send-btn" id="btn-room-z1" onclick="sendRoom('z1', this)" style="margin-bottom:0;">Apply Room Thermostat Z1</button>
+        <button class="send-btn" id="btn-room-z1" onclick="sendRoom('z1', this)" style="margin-bottom:0;">Apply Z1 Room Thermostat</button>
       </div>
     </div>
 
@@ -1001,16 +1000,16 @@ header {
       <div class="condensation-warning" id="condensation-warning-z2">⚠ Cool Target Temperature can drive the flow temperature very low, creating a high risk of condensation on the emitters.</div>
 
       <div id="flow-z2-area" style="display:none; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
-        <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">Flow Climate Z2</div>
+        <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">Z2 Flow Climate</div>
         <div style="display:flex; align-items:flex-end; gap:14px; margin-bottom:10px;">
           <div><div class="stat-label">Current</div><div class="big-temp" style="font-size:32px" id="flow-z2-current">—<span>°C</span></div></div>
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('flow-z2-sp', -0.1)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="flow-z2-sp-val" onchange="manualInput('flow-z2-sp', this.value)"><button class="step-btn" onclick="step('flow-z2-sp', +0.1)">+</button></div></div>
         </div>
-        <button class="send-btn" id="btn-flow-z2" onclick="sendFlow('z2', this)" style="margin-bottom:0;">Apply Flow Z2</button>
+        <button class="send-btn" id="btn-flow-z2" onclick="sendFlow('z2', this)" style="margin-bottom:0;">Apply Z2 Flow</button>
       </div>
 
       <div class="ctrl-row" style="margin-top: 15px; border-bottom: none; padding-bottom: 0;">
-        <span class="ctrl-label param-label">Use Room Thermostat Z2<span class="tip-icon">?</span><span class="tip-box">Turn on when using MRC or Wireless thermostat without the virtual thermostat.</span></span>
+        <span class="ctrl-label param-label">Use Z2 Room Thermostat<span class="tip-icon">?</span><span class="tip-box">Turn on when using MRC or Wireless thermostat without the virtual thermostat.</span></span>
         <label class="toggle-wrap">
           <input type="checkbox" id="ui-room-z2" onchange="sendUI('z2', this.checked)">
           <span class="toggle-slider"></span>
@@ -1019,7 +1018,7 @@ header {
 
       <div id="virtual-z2-section" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
         <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 0;">
-          <span id="dot-z2" class="status-dot"></span>Virtual Thermostat Z2
+          <span id="dot-z2" class="status-dot"></span>Z2 Virtual Thermostat
         </div>
 
         <div class="ctrl-row"><span class="ctrl-label param-label">Thermostat Mode<span class="tip-icon">?</span><span class="tip-box">Heat/Cool/Off for the Virtual Thermostat below. Must match what the heat pump is actually doing — set to Off if you want to control the relay manually.</span></span><select class="ctrl-select" id="sel-z2-vmode" onchange="sendVMode('z2', this)"><option value="heat">Heat</option><option value="cool">Cool</option><option value="off">Off</option></select></div>
@@ -1042,18 +1041,18 @@ header {
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('z2-sp', -0.1)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="z2-sp-val" onchange="manualInput('z2-sp', this.value)"><button class="step-btn" onclick="step('z2-sp', +0.1)">+</button></div></div>
         </div>
         <div class="ctrl-row"><span class="ctrl-label param-label">Hysteresis<span class="tip-icon">?</span><span class="tip-box">Deadband around the setpoint before the Virtual Thermostat switches the heat pump on or off. Wider = fewer on/off cycles but more temperature swing; narrower = tighter control but more cycling.</span></span> &nbsp;<span id="z2-hyst-val" style="color:var(--accent);font-family:var(--mono)">—</span><input type="range" class="ctrl-range" id="z2-hyst" min="0.1" max="3.0" step="0.1" style="max-width:140px" oninput="hystInput('z2')"></div>
-        <button class="send-btn" id="btn-z2" onclick="sendZone('z2', this)" style="margin-bottom:0">Apply Virtual Thermostat Z2</button>
+        <button class="send-btn" id="btn-z2" onclick="sendZone('z2', this)" style="margin-bottom:0">Apply Z2 Virtual Thermostat</button>
       </div>
 
         <div id="room-z2-section" style="display:none; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
         <div class="sub-label" style="margin-top: 0; border: none; padding-bottom: 10px;">
-          <span id="dot-room-z2" class="status-dot"></span>Room Thermostat Z2
+          <span id="dot-room-z2" class="status-dot"></span>Z2 Room Thermostat
         </div>
         <div style="display:flex; align-items:flex-end; gap:14px; margin-bottom:10px;">
           <div><div class="stat-label">Current</div><div class="big-temp" style="font-size:32px" id="room-z2-current">—<span>°C</span></div></div>
           <div style="flex:1;"><div class="stat-label">Setpoint</div><div class="stepper"><button class="step-btn" onclick="step('room-z2-sp', -0.5)">−</button><input type="number" class="step-input" style="font-size:18px; min-width:52px" id="room-z2-sp-val" onchange="manualInput('room-z2-sp', this.value)"><button class="step-btn" onclick="step('room-z2-sp', +0.5)">+</button></div></div>
         </div>
-        <button class="send-btn" id="btn-room-z2" onclick="sendRoom('z2', this)" style="margin-bottom:0;">Apply Room Thermostat Z2</button>
+        <button class="send-btn" id="btn-room-z2" onclick="sendRoom('z2', this)" style="margin-bottom:0;">Apply Z2 Room Thermostat</button>
       </div>
     </div>
     <div class="ctrl-card" id="card-aa">
@@ -1085,10 +1084,10 @@ header {
 
         <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;"><span class="ctrl-label param-label">Setpoint Bias<span class="tip-icon">?</span><span class="tip-box">A flat offset added to whatever flow temperature Auto-Adaptive calculates. Positive if the room consistently runs cold, negative if it consistently overshoots.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-bias', -0.1)">−</button><input type="number" class="step-input" id="aa-bias-val" onchange="manualInput('aa-bias', this.value)"><button class="step-btn" onclick="step('aa-bias', +0.1)">+</button></div></div>
         <div class="ctrl-row"><span class="ctrl-label param-label">Global Smart Start Temp<span class="tip-icon">?</span><span class="tip-box">Ceiling on the flow temperature for the first command when a cooling cycle starts, so the system doesn't demand a fully-cold flow while the emitter water is still warm from sitting idle. Only applies before the compressor is actively cooling — once it's running, this cap is lifted and the algorithm targets the true calculated flow. Shared across both zones.</span></span><div class="stepper"><button class="step-btn" onclick="step('cool-start-z1', -0.5)">−</button><input type="number" class="step-input" id="cool-start-z1-val" onchange="manualInput('cool-start-z1', this.value)"><button class="step-btn" onclick="step('cool-start-z1', +0.5)">+</button></div></div>
-        <div class="sub-label" style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border); padding-bottom: 5px;">Settings Z1</div>
+        <div class="sub-label" style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border); padding-bottom: 5px;">Z1 Settings</div>
 
         <div class="ctrl-row">
-          <span class="ctrl-label param-label">Room Temp Source Z1<span class="tip-icon">?</span>
+          <span class="ctrl-label param-label">Z1 Room Temp Source<span class="tip-icon">?</span>
             <span class="tip-box">
               <span class="tip-unit">Room Thermostat</span>MRC or Wireless thermostat.<br><br>
               <span class="tip-unit">HA / REST API</span>Reads temp pushed via REST API or HA. ('number.temperature_feedback_z1')<br><br>
@@ -1110,12 +1109,12 @@ header {
         </div>
 
         <div id="heat-settings-z1">
-          <div class="ctrl-row"><span class="ctrl-label param-label">Max Flow Z1<span class="tip-icon">?</span><span class="tip-box">Upper flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-max', -0.1)">−</button><input type="number" class="step-input" id="aa-max-val" onchange="manualInput('aa-max', this.value)"><button class="step-btn" onclick="step('aa-max', +0.1)">+</button></div></div>
-          <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;"><span class="ctrl-label param-label">Min Flow Z1<span class="tip-icon">?</span><span class="tip-box">Lower flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-min', -0.1)">−</button><input type="number" class="step-input" id="aa-min-val" onchange="manualInput('aa-min', this.value)"><button class="step-btn" onclick="step('aa-min', +0.1)">+</button></div></div>
+          <div class="ctrl-row"><span class="ctrl-label param-label">Z1 Max Flow<span class="tip-icon">?</span><span class="tip-box">Upper flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-max', -0.1)">−</button><input type="number" class="step-input" id="aa-max-val" onchange="manualInput('aa-max', this.value)"><button class="step-btn" onclick="step('aa-max', +0.1)">+</button></div></div>
+          <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;"><span class="ctrl-label param-label">Z1 Min Flow<span class="tip-icon">?</span><span class="tip-box">Lower flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-min', -0.1)">−</button><input type="number" class="step-input" id="aa-min-val" onchange="manualInput('aa-min', this.value)"><button class="step-btn" onclick="step('aa-min', +0.1)">+</button></div></div>
         </div>
         <div id="cool-settings-z1" style="display:none;">
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
-            <span class="ctrl-label param-label">Min Cool Flow Z1
+            <span class="ctrl-label param-label">Z1 Min Cool Flow
               <span class="tip-icon" style="color:var(--danger); border-color:var(--danger);">!</span>
               <span class="tip-box" style="border-color:var(--danger);">
                 <span class="tip-unit" style="color:var(--danger);">Dew Point Warning</span>
@@ -1131,9 +1130,9 @@ header {
         </div>        
         
         <div id="aa-z2-container" style="display:none;">
-          <div class="sub-label" style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border); padding-bottom: 5px;">Settings Z2</div>
+          <div class="sub-label" style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border); padding-bottom: 5px;">Z2 Settings</div>
           <div class="ctrl-row" id="row-z2src">
-            <span class="ctrl-label param-label">Room Temp Source Z2<span class="tip-icon">?</span>
+            <span class="ctrl-label param-label">Z2 Room Temp Source<span class="tip-icon">?</span>
               <span class="tip-box">
                 <span class="tip-unit">Room Thermostat</span>MRC or Wireless thermostat.<br><br>
                 <span class="tip-unit">HA / REST API</span>Reads temp pushed via REST API or HA. ('number.temperature_feedback_z2')<br><br>
@@ -1155,12 +1154,12 @@ header {
           </div>
 
           <div id="heat-settings-z2">
-            <div class="ctrl-row"><span class="ctrl-label param-label">Max Flow Z2<span class="tip-icon">?</span><span class="tip-box">Upper flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-max-z2', -0.1)">−</button><input type="number" class="step-input" id="aa-max-z2-val" onchange="manualInput('aa-max-z2', this.value)"><button class="step-btn" onclick="step('aa-max-z2', +0.1)">+</button></div></div>
-            <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;"><span class="ctrl-label param-label">Min Flow Z2<span class="tip-icon">?</span><span class="tip-box">Lower flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-min-z2', -0.1)">−</button><input type="number" class="step-input" id="aa-min-z2-val" onchange="manualInput('aa-min-z2', this.value)"><button class="step-btn" onclick="step('aa-min-z2', +0.1)">+</button></div></div>
+            <div class="ctrl-row"><span class="ctrl-label param-label">Z2 Max Flow<span class="tip-icon">?</span><span class="tip-box">Upper flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-max-z2', -0.1)">−</button><input type="number" class="step-input" id="aa-max-z2-val" onchange="manualInput('aa-max-z2', this.value)"><button class="step-btn" onclick="step('aa-max-z2', +0.1)">+</button></div></div>
+            <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;"><span class="ctrl-label param-label">Z2 Min Flow<span class="tip-icon">?</span><span class="tip-box">Lower flow-temperature bound Auto-Adaptive is allowed to command for this zone.</span></span><div class="stepper"><button class="step-btn" onclick="step('aa-min-z2', -0.1)">−</button><input type="number" class="step-input" id="aa-min-z2-val" onchange="manualInput('aa-min-z2', this.value)"><button class="step-btn" onclick="step('aa-min-z2', +0.1)">+</button></div></div>
           </div>
           <div id="cool-settings-z2" style="display:none;">
             <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
-              <span class="ctrl-label param-label">Min Cool Flow Z2
+              <span class="ctrl-label param-label">Z2 Min Cool Flow
                 <span class="tip-icon" style="color:var(--danger); border-color:var(--danger);">!</span>
                 <span class="tip-box" style="border-color:var(--danger);">
                   <span class="tip-unit" style="color:var(--danger);">Dew Point Warning</span>
@@ -1484,10 +1483,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1516,10 +1515,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1548,10 +1547,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1580,10 +1579,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1612,10 +1611,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1644,10 +1643,10 @@ header {
               <option value="ow_map_z2">Virtual thermostat z2 sensor</option>
               <option value="ow_map_feed">Primary feed</option>
               <option value="ow_map_return">Primary return</option>
-              <option value="ow_map_z1_feed">Zone 1 feed</option>
-              <option value="ow_map_z1_return">Zone 1 return</option>
-              <option value="ow_map_z2_feed">Zone 2 feed</option>
-              <option value="ow_map_z2_return">Zone 2 return</option>
+              <option value="ow_map_z1_feed">Z1 Feed</option>
+              <option value="ow_map_z1_return">Z1 Return</option>
+              <option value="ow_map_z2_feed">Z2 Feed</option>
+              <option value="ow_map_z2_return">Z2 Return</option>
             </select>
           </div>
           <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
@@ -1810,8 +1809,9 @@ const history = {
   z1flow: [], z2flow: [], freq: [], mode: [], bin_comp: [], bin_boost: [], 
   bin_defrost: [], bin_pump: [], bin_in1: [], bin_in6: [], cons: [], prod: [],
   outside: [], liquid_pipe: [], condensing: [], dhw: [],
-  // The zones' own emitter water (archive cols 17-20), drawn in the compressor card.
-  feed1: [], ret1: [], feed2: [], ret2: []
+  // The zones' own emitter water and the buffer tank behind them (archive cols
+  // 17-21), drawn in the compressor card.
+  feed1: [], ret1: [], feed2: [], ret2: [], mixt: []
 };
 
 // ── Central control registry ────────────────────────────────────────────────
@@ -1945,6 +1945,20 @@ let lastGraphUpdate = 0;
 let userZoomed = false;
 let tempChart = null, freqChart = null, statusChart = null, outsideTempChart = null;
 let zone2Enabled = true;
+// THW10 is not there on every install: the tank's line and chip appear once a
+// reading has arrived (live or archived) and then stay, so a minute without a
+// value never pulls the control away. Top level: both the live poll and the
+// archive loader report what they saw.
+let mixSeen = false;
+let lastMixGate = null;
+function applyMixGate(seen) {
+  if (seen) mixSeen = true;
+  if (lastMixGate === mixSeen) return;
+  lastMixGate = mixSeen;
+  const chip = document.getElementById('leg-mix');
+  if (chip) chip.style.display = mixSeen ? '' : 'none';
+  if (tempChart && tempChart.legendApply) tempChart.legendApply();
+}
 
 // ── Scroll-hint overlay ─────────────────────────────────────────────────────
 function initScrollHints() {
@@ -2013,21 +2027,23 @@ function renderMinuteCharts() {
   const labels = buildMinuteLabels();
   monitorCharts().forEach(c => { c.data.labels = labels; });
 
+  // One block per zone: Z1's water, target, room and ask, then Z2's, then stores.
   tempChart.data.datasets[0].data = history.feed;
   tempChart.data.datasets[1].data = history.ret;
-  tempChart.data.datasets[2].data = history.z1sp;
-  tempChart.data.datasets[3].data = history.z2sp;
-  tempChart.data.datasets[4].data = history.z1curr;
-  tempChart.data.datasets[5].data = history.z2curr;
+  tempChart.data.datasets[2].data = history.feed1;
+  tempChart.data.datasets[3].data = history.ret1;
+  tempChart.data.datasets[4].data = history.z1sp;
+  tempChart.data.datasets[5].data = history.z1curr;
   tempChart.data.datasets[6].data = history.z1flow;
-  tempChart.data.datasets[7].data = history.z2flow;
-  tempChart.data.datasets[8].data = history.dhw;
+  tempChart.data.datasets[7].data = history.feed2;
+  tempChart.data.datasets[8].data = history.ret2;
+  tempChart.data.datasets[9].data = history.z2sp;
+  tempChart.data.datasets[10].data = history.z2curr;
+  tempChart.data.datasets[11].data = history.z2flow;
+  tempChart.data.datasets[12].data = history.dhw;
+  tempChart.data.datasets[13].data = history.mixt;
 
   freqChart.data.datasets[0].data = history.freq;
-  freqChart.data.datasets[1].data = history.feed1;
-  freqChart.data.datasets[2].data = history.ret1;
-  freqChart.data.datasets[3].data = history.feed2;
-  freqChart.data.datasets[4].data = history.ret2;
 
   outsideTempChart.data.datasets[0].data = history.outside;
   outsideTempChart.data.datasets[1].data = history.liquid_pipe;
@@ -2442,18 +2458,29 @@ function initCharts() {
   tempChart = new Chart(document.getElementById('tempChart').getContext('2d'), {
     type: 'line',
     data: { labels: [], datasets: [
+      // Grouped per zone — the HP loop, then everything Z1 (its own water, target,
+      // room, ask), then the same for Z2, then the two stores that serve both.
+      // The chip order above IS this order; the Z2 gate below reads these indices.
+      // ODIN draws the zone water in #00c8ff/#ff69b4, but this chart already
+      // spends those two on the HP loop's return and on Z2's room, so the pair
+      // keeps its red/salmon family one step away from that.
       { label: 'Feed',     data: [], borderColor: '#ff6b35', backgroundColor: 'rgba(255,107,53,0.08)', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
       { label: 'Return',   data: [], borderColor: '#00c8ff', backgroundColor: 'rgba(0,200,255,0.06)',  borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
+      { label: 'Z1 Feed',    data: [], borderColor: '#ff0000', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+      { label: 'Z1 Return',  data: [], borderColor: '#1e90ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
       { label: 'Z1 Target',data: [], borderColor: '#ffb020', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [4,3], fill: false },
-      { label: 'Z2 Target',data: [], borderColor: '#c084fc', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [4,3], fill: false, hidden: true },
       { label: 'Z1 Current',data: [], borderColor: '#ffff00', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
-      { label: 'Z2 Current',data: [], borderColor: '#ff69b4', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
       { label: 'Z1 Flow Setpoint',  data: [], borderColor: '#00ffff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [8,4], fill: false },
+      { label: 'Z2 Feed',    data: [], borderColor: '#ff6666', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
+      { label: 'Z2 Return',  data: [], borderColor: '#ff2f92', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
+      { label: 'Z2 Target',data: [], borderColor: '#c084fc', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [4,3], fill: false, hidden: true },
+      { label: 'Z2 Current',data: [], borderColor: '#ff69b4', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
       { label: 'Z2 Flow Setpoint',  data: [], borderColor: '#8a2be2', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [8,4], fill: false },
       // The DHW tank, in ODIN's colours: soft orange, dashed — dashed means
       // "the line you read alongside" here, and a tank does move far slower than
       // the feed and return that fill it.
-      { label: 'DHW Tank', data: [], borderColor: '#ff8a65', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [6,4], fill: false }
+      { label: 'DHW Tank', data: [], borderColor: '#ff8a65', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [6,4], fill: false },
+      { label: 'Mixing Tank', data: [], borderColor: '#8bc34a', borderWidth: 1.5, pointRadius: 0, tension: 0.3, borderDash: [6,4], fill: false, hidden: true }
     ]},
     options: { 
       ...commonOptions, 
@@ -2488,13 +2515,7 @@ function initCharts() {
         backgroundColor: ctx => getFreqColor(ctx.p0DataIndex, 0.4),
         borderColor: ctx => getFreqColor(ctx.p0DataIndex, 1.0)
       }
-    },
-    // The emitter water this frequency is driving, in ODIN's colours, on the °C axis.
-    { label: 'Feed Z1',   data: [], yAxisID: 'yC', borderColor: '#ff0000', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
-    { label: 'Return Z1', data: [], yAxisID: 'yC', borderColor: '#00c8ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
-    { label: 'Feed Z2',   data: [], yAxisID: 'yC', borderColor: '#ff6666', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
-    { label: 'Return Z2', data: [], yAxisID: 'yC', borderColor: '#ff69b4', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true }
-    ]},
+    }]},
     options: { 
       ...commonOptions, 
       plugins: { 
@@ -2507,9 +2528,7 @@ function initCharts() {
               return { borderColor: c, backgroundColor: c, borderWidth: 0 };
             },
             label: ctx => {
-              const isC = ctx.dataset.yAxisID === 'yC';
-              let l = ` ${ctx.dataset.label}: ${ctx.parsed.y}${isC ? ' °C' : 'Hz'}`;
-              if (isC) return l;
+              let l = ` ${ctx.dataset.label}: ${ctx.parsed.y}Hz`;
               if(history.bin_defrost[ctx.dataIndex]) l += ' (Defrost)';
               else if(history.bin_boost[ctx.dataIndex]) l += ' (Booster)';
               return l;
@@ -2519,13 +2538,6 @@ function initCharts() {
       }
     }
   });
-
-  // A 0-120 Hz axis flattens a 20-45 °C swing, so the water lines get their own.
-  freqChart.options.scales.yC = {
-    position: 'right',
-    ticks: { color: '#8295b8', font: { family: "'JetBrains Mono', monospace", size: 10 } },
-    grid: { drawOnChartArea: false }
-  };
 
   // Outside Temperature Chart
   outsideTempChart = new Chart(document.getElementById('outsideTempChart').getContext('2d'), {
@@ -2594,38 +2606,22 @@ function initCharts() {
     });
     chart.legendApply();
   }
+  // The chips store their visibility per INDEX; the lines were grouped into zone
+  // blocks, so the numbering an older browser saved has to move with them once.
+  (function migrateTempVis() {
+    try {
+      if (localStorage.getItem('tempChartVisV2')) return;
+      const old = JSON.parse(localStorage.getItem('tempChartVis') || '{}');
+      const moved = { 0:0, 1:1, 2:4, 3:9, 4:5, 5:10, 6:6, 7:11, 8:12, 9:2, 10:3, 11:7, 12:8, 13:13 };
+      const next = {};
+      Object.keys(old).forEach(k => { if (moved[k] !== undefined) next[moved[k]] = old[k]; });
+      localStorage.setItem('tempChartVis', JSON.stringify(next));
+      localStorage.setItem('tempChartVisV2', '1');
+    } catch (e) { /* corrupted entry -> defaults */ }
+  })();
   makeLegendToggle(tempChart, 'tempLegend', 'tempChartVis',
-                  i => !zone2Enabled && (i === 3 || i === 5 || i === 7));
+                  i => !zone2Enabled && i >= 7 && i <= 11);
   makeLegendToggle(outsideTempChart, 'condLegend', 'condChartVis');
-  // The compressor card's water chips are not in dataset order (the mode squares
-  // above them describe dataset 0), so each chip names its dataset in data-ds.
-  function makeWaterLegend(chart, hostId, storeKey, z2Datasets) {
-    const host = document.getElementById(hostId);
-    if (!chart || !host) return;
-    let vis = {};
-    try { vis = JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { vis = {}; }
-    const items = Array.from(host.querySelectorAll('.legend-item'));
-    chart.waterLegendApply = () => items.forEach(item => {
-      const i = +item.dataset.ds;
-      const off = vis[i] === 0 || (!zone2Enabled && z2Datasets.includes(i));
-      if (chart.data.datasets[i]) chart.data.datasets[i].hidden = off;
-      item.classList.toggle('legend-off', off);
-    });
-    items.forEach(item => {
-      item.classList.add('legend-click');
-      item.title = 'Click to show/hide this line';
-      item.onclick = () => {
-        const i = +item.dataset.ds;
-        vis[i] = vis[i] === 0 ? 1 : 0;
-        try { localStorage.setItem(storeKey, JSON.stringify(vis)); } catch (e) {}
-        chart.waterLegendApply();
-        chart.update('none');
-      };
-    });
-    chart.waterLegendApply();
-  }
-  makeWaterLegend(freqChart, 'freqWaterLegend', 'freqWaterVis', [3, 4]);
-
   // The six mode squares describe ONE dataset — the Hz trace with the coloured area
   // under it — so they act as a single control, the way ODIN's dashboard does it:
   // any square hides the trace and all six dim, because none of them is a line of
@@ -2839,6 +2835,7 @@ function updateCharts(d) {
       history.cons.shift(); history.prod.shift();
       history.outside.shift(); history.liquid_pipe.shift(); history.condensing.shift(); history.dhw.shift();
       history.feed1.shift(); history.ret1.shift(); history.feed2.shift(); history.ret2.shift();
+      history.mixt.shift();
     }
 
     history.timestamps.push(now);
@@ -2859,6 +2856,7 @@ function updateCharts(d) {
     history.ret1.push(d.z1_return_temp ?? null);
     history.feed2.push(d.z2_feed_temp ?? null);
     history.ret2.push(d.z2_return_temp ?? null);
+    history.mixt.push(d.mixing_tank_temp ?? null);
     history.cons.push(d.daily_total_energy_consumption ?? null);
     history.prod.push(d.daily_computed_output_power ?? null);
     
@@ -2875,8 +2873,8 @@ function updateCharts(d) {
     const isZ2 = (d.zone2_enabled !== undefined) ? d.zone2_enabled : true;
     zone2Enabled = isZ2;
     if (tempChart.legendApply) tempChart.legendApply();
-    if (freqChart.waterLegendApply) freqChart.waterLegendApply();
-    ['leg-z2', 'leg-z2-curr', 'leg-z2-flow'].forEach(id => {
+    applyMixGate(Number.isFinite(d.mixing_tank_temp));
+    ['leg-z2', 'leg-z2-curr', 'leg-z2-flow', 'leg-z2-feed', 'leg-z2-return'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = isZ2 ? 'flex' : 'none';
     });
@@ -4220,6 +4218,7 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
         history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
         history.feed1 = []; history.ret1 = []; history.feed2 = []; history.ret2 = [];
+        history.mixt = [];
         
         monitorCharts().forEach(c => {
           c.data.labels = []; c.data.datasets.forEach(d => d.data = []); c.update('none');
@@ -4238,6 +4237,7 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
         history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
         history.feed1 = []; history.ret1 = []; history.feed2 = []; history.ret2 = [];
+        history.mixt = [];
 
         data.forEach(row => {
           const ts = row[0] * 1000;
@@ -4260,6 +4260,11 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
           history.ret1.push(getZ(row[18]));
           history.feed2.push(getZ(row[19]));
           history.ret2.push(getZ(row[20]));
+          // THW10 (col 21): 0 means the row predates the column or the tank is not
+          // there — both are silence, never a tank at 0 °C.
+          const mix = getZ(row[21]);
+          history.mixt.push(mix);
+          if (mix !== null) applyMixGate(true);
           
           history.bin_comp.push((flags & (1 << 0)) ? 1 : 0);
           history.bin_boost.push((flags & (1 << 1)) ? 1 : 0);

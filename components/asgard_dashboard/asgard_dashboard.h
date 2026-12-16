@@ -110,6 +110,7 @@ struct DashboardSnapshot {
   float z1_return_temp{NAN};
   float z2_feed_temp{NAN};
   float z2_return_temp{NAN};
+  float mixing_tank_temp{NAN};
   float outside_temp{NAN};
   float liquid_pipe_temp{NAN};
   float condensing_temp{NAN};

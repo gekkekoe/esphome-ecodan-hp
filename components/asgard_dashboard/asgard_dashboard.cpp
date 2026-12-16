@@ -670,6 +670,7 @@ void EcodanDashboard::update_snapshot_() {
     current_snapshot_.z1_return_temp = st.z1_return_temperature();
     current_snapshot_.z2_feed_temp = st.z2_feed_temperature();
     current_snapshot_.z2_return_temp = st.z2_return_temperature();
+    current_snapshot_.mixing_tank_temp = st.has_mixing_tank() ? st.MixingTankTemperature : NAN;
   }
   current_snapshot_.outside_temp = get_f(outside_temp_);
   current_snapshot_.liquid_pipe_temp = get_f(liquid_pipe_temp_);
@@ -946,6 +947,7 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_f("z1_return_temp",                snap.z1_return_temp);
   p_f("z2_feed_temp",                  snap.z2_feed_temp);
   p_f("z2_return_temp",                snap.z2_return_temp);
+  p_f("mixing_tank_temp",              snap.mixing_tank_temp);
   p_f("outside_temp",                  snap.outside_temp);
   p_f("liquid_pipe_temp",              snap.liquid_pipe_temp);
   p_f("condensing_temp",               snap.condensing_temp);
@@ -1221,6 +1223,7 @@ void EcodanDashboard::record_history_() {
     rec.z1_return = pack_temp_(st.z1_return_temperature());
     rec.z2_feed   = pack_temp_(st.z2_feed_temperature());
     rec.z2_return = pack_temp_(st.z2_return_temperature());
+    rec.mix_tank  = pack_temp_(st.has_mixing_tank() ? st.MixingTankTemperature : NAN);
   }
   
   bool is_running = bin_state_(status_compressor_) || (get_sensor(compressor_frequency_) > 0.0f);
@@ -1414,7 +1417,7 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
 
     bool first = true;
     auto send_record = [&](const MinuteRecord &rec) -> bool {
-        if (out_len + 210 >= OUT_BUF_SIZE) {
+        if (out_len + 220 >= OUT_BUF_SIZE) {
             if (!flush_out()) return false;
         }
 
@@ -1422,12 +1425,12 @@ void EcodanDashboard::send_minute_history_(httpd_req_t *req, uint32_t from_ts, u
         first = false;
 
         int len = snprintf(out_buf.get() + out_len, OUT_BUF_SIZE - out_len,
-            "[%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]",
+            "[%lu,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d]",
             rec.timestamp, rec.hp_feed, rec.hp_return,
             rec.z1_sp, rec.z2_sp, rec.z1_curr, rec.z2_curr,
             rec.z1_flow, rec.z2_flow, rec.freq, rec.flags,
             rec.cons, rec.prod, rec.outside, rec.liquid_pipe, rec.condensing, rec.dhw,
-            rec.z1_feed, rec.z1_return, rec.z2_feed, rec.z2_return);
+            rec.z1_feed, rec.z1_return, rec.z2_feed, rec.z2_return, rec.mix_tank);
         
         out_len += len;
         return true;

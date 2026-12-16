@@ -250,11 +250,11 @@
             <div class="sub-label">Zone 1 Limits</div>
             <div id="z1-heat-settings">
                 <div class="ctrl-row">
-                    <span class="ctrl-label">Max Heating Flow Z1 (°C)</span>
+                    <span class="ctrl-label">Z1 Max Heating Flow (°C)</span>
                     <input type="number" id="w-max-flow-z1" class="ctrl-input" value="45.0" step="0.5">
                 </div>
                 <div class="ctrl-row">
-                    <span class="ctrl-label">Min Heating Flow Z1 (°C)</span>
+                    <span class="ctrl-label">Z1 Min Heating Flow (°C)</span>
                     <input type="number" id="w-min-flow-z1" class="ctrl-input" value="25.0" step="0.5">
                 </div>
             </div>
@@ -265,7 +265,7 @@
                     <input type="number" id="w-cool-start-z1" class="ctrl-input" value="20.0" step="0.5">
                 </div>
                 <div class="ctrl-row">
-                    <span class="ctrl-label">Min Cooling Flow Z1 (°C)</span>
+                    <span class="ctrl-label">Z1 Min Cooling Flow (°C)</span>
                     <input type="number" id="w-cool-min-z1" class="ctrl-input" value="18.0" step="0.5">
                 </div>
             </div>
@@ -284,11 +284,11 @@
                 <div class="sub-label">Zone 2 Limits</div>
                 <div id="z2-heat-settings">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Max Heating Flow Z2 (°C)</span>
+                        <span class="ctrl-label">Z2 Max Heating Flow (°C)</span>
                         <input type="number" id="w-max-flow-z2" class="ctrl-input" value="45.0" step="0.5">
                     </div>
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Min Heating Flow Z2 (°C)</span>
+                        <span class="ctrl-label">Z2 Min Heating Flow (°C)</span>
                         <input type="number" id="w-min-flow-z2" class="ctrl-input" value="25.0" step="0.5">
                     </div>
                 </div>
@@ -305,7 +305,7 @@
             <div class="step-desc">Configure where the Auto Adaptive algorithm gets its room temperature data for Zone 1.</div>
             
             <div class="ctrl-row">
-                <span class="ctrl-label param-label">Room Temp Source Z1<span class="tip-icon">?</span><span class="tip-box">The room temperature source used by Auto Adaptive (compared against the setpoint).</span></span>
+                <span class="ctrl-label param-label">Z1 Room Temp Source<span class="tip-icon">?</span><span class="tip-box">The room temperature source used by Auto Adaptive (compared against the setpoint).</span></span>
                 <select id="w-room-src-z1" class="ctrl-select">
                     <option value="0">Room Thermostat</option>
                     <option value="1">Home Assistant / REST API</option>
@@ -314,7 +314,7 @@
             </div>
             
             <div class="ctrl-row" id="row-temp-src-z1">
-                <span class="ctrl-label param-label">Temp Sensor Source Z1<span class="tip-icon">?</span><span class="tip-box">The temperature sensor source for the Asgard Virtual Thermostat.</span></span>
+                <span class="ctrl-label param-label">Z1 Temp Sensor Source<span class="tip-icon">?</span><span class="tip-box">The temperature sensor source for the Asgard Virtual Thermostat.</span></span>
                 <select id="w-temp-src-z1" class="ctrl-select" onchange="toggleApiInfo('z1')">
                     <option value="0">Virtual Thermostat Input</option>
                     <option value="1">DS18x20 (Dallas)</option>
@@ -337,7 +337,7 @@
             
             <div id="z2-sensor-fields" style="opacity: 0.3; pointer-events: none; transition: 0.3s;">
                 <div class="ctrl-row">
-                    <span class="ctrl-label param-label">Room Temp Source Z2<span class="tip-icon">?</span><span class="tip-box">The room temperature source used by Auto Adaptive (compared against the setpoint).</span></span>
+                    <span class="ctrl-label param-label">Z2 Room Temp Source<span class="tip-icon">?</span><span class="tip-box">The room temperature source used by Auto Adaptive (compared against the setpoint).</span></span>
                     <select id="w-room-src-z2" class="ctrl-select">
                         <option value="0">Room Thermostat</option>
                         <option value="1">Home Assistant / REST API</option>
@@ -346,7 +346,7 @@
                 </div>
                 
                 <div class="ctrl-row" id="row-temp-src-z2">
-                    <span class="ctrl-label param-label">Temp Sensor Source Z2<span class="tip-icon">?</span><span class="tip-box">The temperature sensor source for the Asgard Virtual Thermostat.</span></span>
+                    <span class="ctrl-label param-label">Z2 Temp Sensor Source<span class="tip-icon">?</span><span class="tip-box">The temperature sensor source for the Asgard Virtual Thermostat.</span></span>
                     <select id="w-temp-src-z2" class="ctrl-select" onchange="toggleApiInfo('z2')">
                         <option value="0">Virtual Thermostat Input</option>
                         <option value="1">DS18x20 (Dallas)</option>
