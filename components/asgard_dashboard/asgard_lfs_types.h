@@ -54,7 +54,11 @@ struct MinuteRecord {
     int16_t  liquid_pipe;
     int16_t  condensing;
     int16_t  dhw;          // DHW tank temp ×10; rows written before it carry whatever the reserved slot held
-    int16_t  reserved[14]; // 28 bytes reserved for future expansion
+    int16_t  z1_feed;      // Z1 emitter feed × 10 (the zone's own pair, not the HP loop)
+    int16_t  z1_return;    // Z1 emitter return × 10
+    int16_t  z2_feed;      // Z2 emitter feed × 10 (0 = no zone 2 / no probe)
+    int16_t  z2_return;    // Z2 emitter return × 10
+    int16_t  reserved[10]; // 20 bytes reserved for future expansion
 };
 static_assert(sizeof(MinuteRecord) == 64, "MinuteRecord must be 64 bytes");
 

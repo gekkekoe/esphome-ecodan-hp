@@ -628,6 +628,12 @@ header {
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#c084fc"></div>Defrost</div>
         <div class="legend-item freq-mode-item legend-click"><div class="legend-block" style="background:#ff0000"></div>Booster</div>
       </div>
+      <div class="chart-legend" id="freqWaterLegend">
+        <div class="legend-item" data-ds="1"><div class="legend-dot" style="background:#ff0000"></div>Feed Z1</div>
+        <div class="legend-item" data-ds="2"><div class="legend-dot" style="background:#00c8ff"></div>Return Z1</div>
+        <div class="legend-item" data-ds="3"><div class="legend-dot" style="background:#ff6666"></div>Feed Z2</div>
+        <div class="legend-item" data-ds="4"><div class="legend-dot" style="background:#ff69b4"></div>Return Z2</div>
+      </div>
       <!-- XMAS-TRAIN: the switch; xmasCheck() in the xmas script shows it between 1 December and 6 January -->
       <button class="log-btn" id="xmas-btn" style="padding: 2px 8px; font-size: 9px; display: none;" onclick="toggleXmas()" aria-pressed="false" title="Santa mode (easter egg): snow in this chart, and the Polar Express 4960 with Santa, buffer tanks and SUZ-SWM40s rides along its bottom edge. Click again to send the train home.">🚂 Santa: off</button>
     </div>
@@ -1803,7 +1809,9 @@ const history = {
   timestamps: [], feed: [], ret: [], z1sp: [], z2sp: [], z1curr: [], z2curr: [],
   z1flow: [], z2flow: [], freq: [], mode: [], bin_comp: [], bin_boost: [], 
   bin_defrost: [], bin_pump: [], bin_in1: [], bin_in6: [], cons: [], prod: [],
-  outside: [], liquid_pipe: [], condensing: [], dhw: []
+  outside: [], liquid_pipe: [], condensing: [], dhw: [],
+  // The zones' own emitter water (archive cols 17-20), drawn in the compressor card.
+  feed1: [], ret1: [], feed2: [], ret2: []
 };
 
 // ── Central control registry ────────────────────────────────────────────────
@@ -2016,6 +2024,10 @@ function renderMinuteCharts() {
   tempChart.data.datasets[8].data = history.dhw;
 
   freqChart.data.datasets[0].data = history.freq;
+  freqChart.data.datasets[1].data = history.feed1;
+  freqChart.data.datasets[2].data = history.ret1;
+  freqChart.data.datasets[3].data = history.feed2;
+  freqChart.data.datasets[4].data = history.ret2;
 
   outsideTempChart.data.datasets[0].data = history.outside;
   outsideTempChart.data.datasets[1].data = history.liquid_pipe;
@@ -2476,7 +2488,13 @@ function initCharts() {
         backgroundColor: ctx => getFreqColor(ctx.p0DataIndex, 0.4),
         borderColor: ctx => getFreqColor(ctx.p0DataIndex, 1.0)
       }
-    }]},
+    },
+    // The emitter water this frequency is driving, in ODIN's colours, on the °C axis.
+    { label: 'Feed Z1',   data: [], yAxisID: 'yC', borderColor: '#ff0000', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+    { label: 'Return Z1', data: [], yAxisID: 'yC', borderColor: '#00c8ff', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false },
+    { label: 'Feed Z2',   data: [], yAxisID: 'yC', borderColor: '#ff6666', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true },
+    { label: 'Return Z2', data: [], yAxisID: 'yC', borderColor: '#ff69b4', borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false, hidden: true }
+    ]},
     options: { 
       ...commonOptions, 
       plugins: { 
@@ -2489,7 +2507,9 @@ function initCharts() {
               return { borderColor: c, backgroundColor: c, borderWidth: 0 };
             },
             label: ctx => {
-              let l = ` ${ctx.dataset.label}: ${ctx.parsed.y}Hz`;
+              const isC = ctx.dataset.yAxisID === 'yC';
+              let l = ` ${ctx.dataset.label}: ${ctx.parsed.y}${isC ? ' °C' : 'Hz'}`;
+              if (isC) return l;
               if(history.bin_defrost[ctx.dataIndex]) l += ' (Defrost)';
               else if(history.bin_boost[ctx.dataIndex]) l += ' (Booster)';
               return l;
@@ -2499,6 +2519,13 @@ function initCharts() {
       }
     }
   });
+
+  // A 0-120 Hz axis flattens a 20-45 °C swing, so the water lines get their own.
+  freqChart.options.scales.yC = {
+    position: 'right',
+    ticks: { color: '#8295b8', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+    grid: { drawOnChartArea: false }
+  };
 
   // Outside Temperature Chart
   outsideTempChart = new Chart(document.getElementById('outsideTempChart').getContext('2d'), {
@@ -2570,6 +2597,34 @@ function initCharts() {
   makeLegendToggle(tempChart, 'tempLegend', 'tempChartVis',
                   i => !zone2Enabled && (i === 3 || i === 5 || i === 7));
   makeLegendToggle(outsideTempChart, 'condLegend', 'condChartVis');
+  // The compressor card's water chips are not in dataset order (the mode squares
+  // above them describe dataset 0), so each chip names its dataset in data-ds.
+  function makeWaterLegend(chart, hostId, storeKey, z2Datasets) {
+    const host = document.getElementById(hostId);
+    if (!chart || !host) return;
+    let vis = {};
+    try { vis = JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { vis = {}; }
+    const items = Array.from(host.querySelectorAll('.legend-item'));
+    chart.waterLegendApply = () => items.forEach(item => {
+      const i = +item.dataset.ds;
+      const off = vis[i] === 0 || (!zone2Enabled && z2Datasets.includes(i));
+      if (chart.data.datasets[i]) chart.data.datasets[i].hidden = off;
+      item.classList.toggle('legend-off', off);
+    });
+    items.forEach(item => {
+      item.classList.add('legend-click');
+      item.title = 'Click to show/hide this line';
+      item.onclick = () => {
+        const i = +item.dataset.ds;
+        vis[i] = vis[i] === 0 ? 1 : 0;
+        try { localStorage.setItem(storeKey, JSON.stringify(vis)); } catch (e) {}
+        chart.waterLegendApply();
+        chart.update('none');
+      };
+    });
+    chart.waterLegendApply();
+  }
+  makeWaterLegend(freqChart, 'freqWaterLegend', 'freqWaterVis', [3, 4]);
 
   // The six mode squares describe ONE dataset — the Hz trace with the coloured area
   // under it — so they act as a single control, the way ODIN's dashboard does it:
@@ -2783,6 +2838,7 @@ function updateCharts(d) {
       history.bin_pump.shift(); history.bin_in1.shift(); history.bin_in6.shift();
       history.cons.shift(); history.prod.shift();
       history.outside.shift(); history.liquid_pipe.shift(); history.condensing.shift(); history.dhw.shift();
+      history.feed1.shift(); history.ret1.shift(); history.feed2.shift(); history.ret2.shift();
     }
 
     history.timestamps.push(now);
@@ -2799,6 +2855,10 @@ function updateCharts(d) {
     history.liquid_pipe.push(d.liquid_pipe_temp ?? null);
     history.condensing.push(d.condensing_temp ?? null);
     history.dhw.push(d.dhw_temp ?? null);
+    history.feed1.push(d.z1_feed_temp ?? null);
+    history.ret1.push(d.z1_return_temp ?? null);
+    history.feed2.push(d.z2_feed_temp ?? null);
+    history.ret2.push(d.z2_return_temp ?? null);
     history.cons.push(d.daily_total_energy_consumption ?? null);
     history.prod.push(d.daily_computed_output_power ?? null);
     
@@ -2815,6 +2875,7 @@ function updateCharts(d) {
     const isZ2 = (d.zone2_enabled !== undefined) ? d.zone2_enabled : true;
     zone2Enabled = isZ2;
     if (tempChart.legendApply) tempChart.legendApply();
+    if (freqChart.waterLegendApply) freqChart.waterLegendApply();
     ['leg-z2', 'leg-z2-curr', 'leg-z2-flow'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = isZ2 ? 'flex' : 'none';
@@ -4158,6 +4219,7 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.bin_comp = []; history.bin_boost = []; history.bin_defrost = [];
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
         history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
+        history.feed1 = []; history.ret1 = []; history.feed2 = []; history.ret2 = [];
         
         monitorCharts().forEach(c => {
           c.data.labels = []; c.data.datasets.forEach(d => d.data = []); c.update('none');
@@ -4175,10 +4237,13 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
         history.bin_comp = []; history.bin_boost = []; history.bin_defrost = [];
         history.bin_pump = []; history.bin_in1 = []; history.bin_in6 = []; history.cons = []; history.prod = [];
         history.outside = []; history.liquid_pipe = []; history.condensing = []; history.dhw = [];
+        history.feed1 = []; history.ret1 = []; history.feed2 = []; history.ret2 = [];
 
         data.forEach(row => {
           const ts = row[0] * 1000;
           const getF = (val) => val === -32768 ? null : val / 10.0;
+          // A missing column and a 0 both mean "this row predates the column", never 0 °C.
+          const getZ = (val) => (val === undefined || val === 0 || val === -32768) ? null : val / 10.0;
           const flags = row[10];
           
           history.timestamps.push(ts);
@@ -4191,6 +4256,10 @@ async function loadServerHistory(fromTs, toTs, type = 'min') {
           history.z1flow.push(getF(row[7]));
           history.z2flow.push(getF(row[8]));
           history.freq.push(getF(row[9]));
+          history.feed1.push(getZ(row[17]));
+          history.ret1.push(getZ(row[18]));
+          history.feed2.push(getZ(row[19]));
+          history.ret2.push(getZ(row[20]));
           
           history.bin_comp.push((flags & (1 << 0)) ? 1 : 0);
           history.bin_boost.push((flags & (1 << 1)) ? 1 : 0);

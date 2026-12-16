@@ -106,6 +106,10 @@ struct DashboardSnapshot {
   // Float sensors
   float hp_feed_temp{NAN};
   float hp_return_temp{NAN};
+  float z1_feed_temp{NAN};
+  float z1_return_temp{NAN};
+  float z2_feed_temp{NAN};
+  float z2_return_temp{NAN};
   float outside_temp{NAN};
   float liquid_pipe_temp{NAN};
   float condensing_temp{NAN};
