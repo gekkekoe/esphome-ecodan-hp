@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 
-using std::isnan;
 
 namespace esphome
 {

@@ -1,6 +1,5 @@
 #include "optimizer.h"
 
-using std::isnan;
 
 namespace esphome
 {
@@ -141,14 +140,14 @@ namespace esphome
             }
 
             int answered_source = temp_feedback_source;
-            if (temp_feedback_source == 2 && !isnan(current_temp)) {
+            if (temp_feedback_source == 2 && !std::isnan(current_temp)) {
                 auto *vt_src = (zone == OptimizerZone::ZONE_2) ? this->state_.vt_temp_sensor_source_z2
                                                                : this->state_.vt_temp_sensor_source_z1;
                 if (vt_src != nullptr && vt_src->active_index().value_or(0) == 3 &&
                     this->odin_room_gate_(zone, nullptr, nullptr, nullptr)) answered_source = 3;
             }
 
-            if (isnan(current_temp)) {
+            if (std::isnan(current_temp)) {
                 if (answered != nullptr) *answered = 0;
                 current_temp = (zone == OptimizerZone::ZONE_1) ? status.Zone1RoomTemperature : status.Zone2RoomTemperature;
             } else if (answered != nullptr) {
@@ -177,7 +176,7 @@ namespace esphome
             float v = NAN, a = NAN, max_age = 900.0f;
             if (this->odin_room_gate_(zone, &v, &a, &max_age))
                 return v;
-            if (!isnan(v) || !isnan(a)) {
+            if (!std::isnan(v) || !std::isnan(a)) {
                 ESP_LOGI(OPTIMIZER_TAG,
                          "ODIN room temp z%u refused (value=%.2f age=%.0fs, max %.0fs): nothing "
                          "inherited, HP room temp stays in charge",
@@ -219,7 +218,7 @@ namespace esphome
                 } 
             }
 
-            if (isnan(target_temp))
+            if (std::isnan(target_temp))
                 target_temp = (zone == OptimizerZone::ZONE_1) ? status.Zone1SetTemperature : status.Zone2SetTemperature;
 
             return target_temp;
@@ -312,7 +311,7 @@ namespace esphome
 
             const float want = this->get_flow_setpoint(other);
             const float feed = this->step_limit_feed(other);
-            if (isnan(want) || isnan(feed)) return false;   // never give up the limit on missing data
+            if (std::isnan(want) || std::isnan(feed)) return false;   // never give up the limit on missing data
 
             return is_cooling_mode ? (feed - want >= MAX_FEED_STEP_CHANGE)
                                    : (want - feed >= MAX_FEED_STEP_CHANGE);
@@ -327,7 +326,7 @@ namespace esphome
             if (!this->is_compressor_active(status)) return calculated_flow;
 
             const float actual_flow_temp = this->step_limit_feed(zone);
-            if (isnan(actual_flow_temp) || isnan(calculated_flow)) return calculated_flow;
+            if (std::isnan(actual_flow_temp) || std::isnan(calculated_flow)) return calculated_flow;
 
             if (this->other_zone_carries_run_(status, zone, is_cooling_mode))
             {
@@ -372,7 +371,7 @@ namespace esphome
             if (!this->predictive_cycle_enabled() || !this->is_post_dhw_window(status)) return target;
 
             const float step_feed = this->step_limit_feed(zone);
-            if (isnan(step_feed) || std::fabs(step_feed - target) < MAX_FEED_STEP_CHANGE) return target;
+            if (std::isnan(step_feed) || std::fabs(step_feed - target) < MAX_FEED_STEP_CHANGE) return target;
 
             const float trailed = this->round_nearest(step_feed - 0.5f);
             ESP_LOGI(OPTIMIZER_TAG, "Z%d Post-DHW: trailing flow %.2f°C instead of target %.2f°C",
@@ -432,7 +431,7 @@ namespace esphome
 
                 // Oil return boost: the floor outranks the AA demand and the step limit
                 const float oil_floor = this->oil_boost_floor_(zone);
-                if (!isnan(oil_floor) && calculated < oil_floor) {
+                if (!std::isnan(oil_floor) && calculated < oil_floor) {
                     calculated = std::min(oil_floor, limits.max);
                     ESP_LOGD(OPTIMIZER_TAG, "Z%d oil return boost: flow target floored at %.1f°C",
                              (int)zone, calculated);
@@ -445,7 +444,7 @@ namespace esphome
         float Optimizer::limit_external_flow(OptimizerZone zone, float requested)
         {
             auto &status = this->state_.ecodan_instance->get_status();
-            if (isnan(requested))
+            if (std::isnan(requested))
                 return requested;
             if (this->is_dhw_active(status))
                 return requested;

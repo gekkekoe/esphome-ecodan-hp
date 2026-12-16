@@ -1,6 +1,5 @@
 #include "optimizer.h"
 
-using std::isnan;
 
 namespace esphome
 {
@@ -120,7 +119,7 @@ namespace esphome
                 {
                     // Trail only the DHW -> heating handover
                     float step_feed = this->step_limit_feed(zone);
-                    if (isnan(step_feed) || fabs(step_feed - current_flow_setpoint) < 1.0f)
+                    if (std::isnan(step_feed) || fabs(step_feed - current_flow_setpoint) < 1.0f)
                         return;   // no stop risk: leave the setpoint alone
 
                     float adjusted_target = step_feed - 0.5f;
@@ -232,8 +231,8 @@ namespace esphome
 
             // restore saved setpoint if it was set, only for non - AA and predictive cycle prevention on
             const bool stand_alone_predictive = !this->aa_enabled() && this->predictive_cycle_enabled();
-            const bool boosted_z1 = !isnan(this->predictive_boost_base_z1_setpoint_);
-            const bool boosted_z2 = status.has_2zones() && !isnan(this->predictive_boost_base_z2_setpoint_);
+            const bool boosted_z1 = !std::isnan(this->predictive_boost_base_z1_setpoint_);
+            const bool boosted_z2 = status.has_2zones() && !std::isnan(this->predictive_boost_base_z2_setpoint_);
             if (!status.DefrostActive && stand_alone_predictive && (boosted_z1 || boosted_z2))
             {
                 if (boosted_z1)

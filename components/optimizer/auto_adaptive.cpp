@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 
-using std::isnan;
 
 namespace esphome
 {
@@ -87,7 +86,7 @@ namespace esphome
             float actual_return_temp = this->get_return_temp(
                 (zone_i == 0) ? OptimizerZone::ZONE_1 : OptimizerZone::ZONE_2);
 
-            if (!isnan(locked_return_temp)) {
+            if (!std::isnan(locked_return_temp)) {
                 actual_return_temp = locked_return_temp;
             }
 
@@ -95,7 +94,7 @@ namespace esphome
                                 cold_factor * (prof.min_delta_cold_limit - prof.base_min_delta_t);
             float target_delta = dynamic_min + error_factor * smart_boost * (prof.max_delta_t - dynamic_min);
 
-            if (isnan(actual_return_temp)) {
+            if (std::isnan(actual_return_temp)) {
                 ESP_LOGE(OPTIMIZER_TAG, "Z%d HEATING: actual_return_temp is NAN. Reverting to %.2f°C.",
                          (zone_i + 1), zone_min);
                 return this->clamp_flow_temp(zone_min, zone_min, zone_max);
@@ -153,7 +152,7 @@ namespace esphome
                 (zone_i == 0) ? OptimizerZone::ZONE_1 : OptimizerZone::ZONE_2);
 
             float calculated_flow;
-            if (isnan(actual_return_temp)) {
+            if (std::isnan(actual_return_temp)) {
                 ESP_LOGE(OPTIMIZER_TAG, "Z%d COOLING: actual_return_temp is NAN. Reverting to smart start temp.", (zone_i + 1));
                 calculated_flow = this->state_.cooling_smart_start_temp->state;
             } else {
@@ -219,10 +218,10 @@ namespace esphome
             float actual_flow_temp  = this->get_feed_temp((i == 0) ? OptimizerZone::ZONE_1 : OptimizerZone::ZONE_2);
             float flow_rate = status.FlowRate;
 
-            if (isnan(room_temp) || isnan(room_target_temp) || isnan(actual_flow_temp)) return;
+            if (std::isnan(room_temp) || std::isnan(room_target_temp) || std::isnan(actual_flow_temp)) return;
 
             float setpoint_bias = this->state_.auto_adaptive_setpoint_bias->state;
-            if (isnan(setpoint_bias)) setpoint_bias = 0.0f;
+            if (std::isnan(setpoint_bias)) setpoint_bias = 0.0f;
 
             auto *fb_src = (i == 0) ? this->state_.temperature_feedback_source_z1
                                     : this->state_.temperature_feedback_source_z2;
@@ -342,7 +341,7 @@ namespace esphome
                 return;
             }
 
-            if (isnan(this->state_.hp_feed_temp->state) || isnan(status.OutsideTemperature)) {
+            if (std::isnan(this->state_.hp_feed_temp->state) || std::isnan(status.OutsideTemperature)) {
                 ESP_LOGW(OPTIMIZER_TAG, "Sensor data unavailable. Exiting.");
                 this->adaptive_loop_running_ = false;
                 return;
@@ -350,8 +349,8 @@ namespace esphome
 
             auto defrost_state = this->resolve_defrost_state_();
 
-            float actual_outside_temp = isnan(defrost_state.locked_outside_temp_) ? status.OutsideTemperature : defrost_state.locked_outside_temp_;
-            if (isnan(actual_outside_temp)) {
+            float actual_outside_temp = std::isnan(defrost_state.locked_outside_temp_) ? status.OutsideTemperature : defrost_state.locked_outside_temp_;
+            if (std::isnan(actual_outside_temp)) {
                 this->adaptive_loop_running_ = false;
                 return;
             }

@@ -1,7 +1,6 @@
 #include "optimizer.h"
 #include <algorithm>
 
-using std::isnan;
 
 namespace esphome
 {
@@ -26,7 +25,7 @@ namespace esphome
             float live_setpoint = this->get_flow_setpoint(zone);
             float step_feed = this->step_limit_feed(zone);
 
-            if (isnan(live_setpoint) || isnan(step_feed))
+            if (std::isnan(live_setpoint) || std::isnan(step_feed))
             {
                 // Leave any active boost in place — the boosted setpoint is still applied.
                 ESP_LOGW(OPTIMIZER_CYCLE_TAG, "Requested or Actual feed temperature unavailable. Exiting.");
@@ -44,12 +43,12 @@ namespace esphome
             if (boosting)
             {
                 // Remember the original target once, on the first boost of a run.
-                if (isnan(base_setpoint))
+                if (std::isnan(base_setpoint))
                     base_setpoint = live_setpoint;
                 ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d (%s): step-limit flow %.1f°C -> %.1f°C (actual feed %.1f°C)",
                     static_cast<uint8_t>(zone), is_cooling ? "cooling" : "heating", live_setpoint, step_limited, step_feed);
             }
-            else if (!isnan(base_setpoint))
+            else if (!std::isnan(base_setpoint))
             {
                 if (this->other_zone_carries_run_(status, zone, is_cooling))
                 {
@@ -81,7 +80,7 @@ namespace esphome
         {
             float &base_setpoint = (zone == OptimizerZone::ZONE_2) ? this->predictive_boost_base_z2_setpoint_ : this->predictive_boost_base_z1_setpoint_;
 
-            if (restore && !isnan(base_setpoint))
+            if (restore && !std::isnan(base_setpoint))
             {
                 ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d: predictive released, restoring flow setpoint %.1f°C",
                     static_cast<uint8_t>(zone), base_setpoint);
@@ -151,7 +150,7 @@ namespace esphome
         bool Optimizer::get_predictive_boost_state()
         {
             // A boost is active whenever a pre-boost base setpoint is being held for a zone.
-            return !isnan(this->predictive_boost_base_z1_setpoint_) || !isnan(this->predictive_boost_base_z2_setpoint_);
+            return !std::isnan(this->predictive_boost_base_z1_setpoint_) || !std::isnan(this->predictive_boost_base_z2_setpoint_);
         }
 
         void Optimizer::update_boost_sensor()
@@ -164,12 +163,12 @@ namespace esphome
         {
             if (this->active_lockout_strategy_ == 1)
             {
-                if (!isnan(this->flow_lockout_old_z1_setpoint_)) {
+                if (!std::isnan(this->flow_lockout_old_z1_setpoint_)) {
                     ESP_LOGI(OPTIMIZER_CYCLE_TAG, "Restoring Z1 flow setpoint after Flow Control Lockout: %.1f°C", this->flow_lockout_old_z1_setpoint_);
                     this->set_flow_temp(this->flow_lockout_old_z1_setpoint_, OptimizerZone::ZONE_1);
                     this->flow_lockout_old_z1_setpoint_ = NAN;
                 }
-                if (!isnan(this->flow_lockout_old_z2_setpoint_)) {
+                if (!std::isnan(this->flow_lockout_old_z2_setpoint_)) {
                     ESP_LOGI(OPTIMIZER_CYCLE_TAG, "Restoring Z2 flow setpoint after Flow Control Lockout: %.1f°C", this->flow_lockout_old_z2_setpoint_);
                     this->set_flow_temp(this->flow_lockout_old_z2_setpoint_, OptimizerZone::ZONE_2);
                     this->flow_lockout_old_z2_setpoint_ = NAN;
@@ -217,7 +216,7 @@ namespace esphome
             if (!cooling && !heating)
                 return;
 
-            if (isnan(actual_flow_temp))
+            if (std::isnan(actual_flow_temp))
             {
                 if (initial)
                     ESP_LOGW(OPTIMIZER_CYCLE_TAG, "Flow Control Lockout: Z%d actual feed temp unavailable. Skipping.", static_cast<uint8_t>(zone));
@@ -225,7 +224,7 @@ namespace esphome
             }
 
             // Chasing but this zone was never forced (idle at lockout start) — nothing to do.
-            if (!initial && isnan(mapped_old_setpoint_))
+            if (!initial && std::isnan(mapped_old_setpoint_))
                 return;
 
             const float FLOW_LOCKOUT_OFFSET = 5.0f;

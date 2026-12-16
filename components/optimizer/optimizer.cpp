@@ -1,7 +1,6 @@
 #include "optimizer.h"
 #include "esphome/core/preferences.h"
 
-using std::isnan;
 
 namespace esphome
 {

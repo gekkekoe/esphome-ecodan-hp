@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 
-using std::isnan;
 
 namespace esphome
 {
@@ -28,7 +27,7 @@ namespace esphome
             const uint32_t now = millis();
 
             auto num_val = [](esphome::number::Number *n, float fallback) {
-                return (n != nullptr && !isnan(n->state)) ? n->state : fallback;
+                return (n != nullptr && !std::isnan(n->state)) ? n->state : fallback;
             };
             const bool monobloc = status.is_monobloc();
             const bool enabled = !monobloc &&
@@ -95,16 +94,16 @@ namespace esphome
                 } else {
                     float floor_z1 = NAN, floor_z2 = NAN;
                     if (status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_1) &&
-                        !isnan(status.Zone1FlowTemperatureSetPoint))
+                        !std::isnan(status.Zone1FlowTemperatureSetPoint))
                         floor_z1 = std::min(status.Zone1FlowTemperatureSetPoint + delta_k,
                                             this->get_flow_limits(OptimizerZone::ZONE_1).max);
                     if (status.has_independent_zone_temps() &&
                         status.is_auto_adaptive_heating(esphome::ecodan::Zone::ZONE_2) &&
-                        !isnan(status.Zone2FlowTemperatureSetPoint))
+                        !std::isnan(status.Zone2FlowTemperatureSetPoint))
                         floor_z2 = std::min(status.Zone2FlowTemperatureSetPoint + delta_k,
                                             this->get_flow_limits(OptimizerZone::ZONE_2).max);
 
-                    if (isnan(floor_z1) && isnan(floor_z2)) {
+                    if (std::isnan(floor_z1) && std::isnan(floor_z2)) {
                         ESP_LOGD(OIL_TAG, "Oil return due but no zone is in Auto-Adaptive heating — nothing to boost.");
                     } else {
                         this->oil_boost_floor_z1_ = floor_z1;
@@ -114,7 +113,7 @@ namespace esphome
                         ESP_LOGI(OIL_TAG,
                                  "Oil return boost: %.1f h of low-speed (<%.0f Hz) heating — lifting flow to %.1f°C for %d min.",
                                  this->oil_low_speed_hours_, low_hz,
-                                 isnan(floor_z1) ? floor_z2 : floor_z1, (int) dur_min);
+                                 std::isnan(floor_z1) ? floor_z2 : floor_z1, (int) dur_min);
                     }
                 }
             }
