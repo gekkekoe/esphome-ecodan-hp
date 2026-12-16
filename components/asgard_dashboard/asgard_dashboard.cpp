@@ -1717,14 +1717,21 @@ void EcodanDashboard::capture_daily_perf_(time_t ts) {
     bool wrote = false;
     if (history_mutex_ != NULL &&
         xSemaphoreTake(history_mutex_, pdMS_TO_TICKS(200)) == pdTRUE) {
-      const size_t pos = daily_head_ % daily_max_;
-      daily_head_ = (daily_head_ + 1) % daily_max_;
-      if (daily_count_ < daily_max_) daily_count_++;
+      // One record per date: a day measured again rewrites the slot it already owns instead of filing a second record.
+      const bool same_day = daily_slot_valid_ && closing.day_ts == daily_last_ts_;
+      const size_t pos = same_day ? daily_last_pos_ : daily_head_ % daily_max_;
+      if (!same_day) {
+        daily_head_ = (daily_head_ + 1) % daily_max_;
+        if (daily_count_ < daily_max_) daily_count_++;
+      }
       FILE *f = fopen(LFS_DAILY_PATH, "r+b");
       if (f != nullptr) {
         fseek(f, LFS_DATA_OFFSET + pos * sizeof(rec), SEEK_SET);
         wrote = (fwrite(&rec, sizeof(rec), 1, f) == 1);
         if (wrote) {
+          daily_slot_valid_ = true;
+          daily_last_pos_ = pos;
+          daily_last_ts_ = closing.day_ts;
           CircularFileHeader hdr{};
           fseek(f, 0, SEEK_SET);
           if (fread(&hdr, sizeof(hdr), 1, f) == 1) {

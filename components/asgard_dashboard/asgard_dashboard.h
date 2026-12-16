@@ -621,6 +621,10 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   size_t            daily_max_{MAX_DAILY};
   size_t            daily_head_{0};
   size_t            daily_count_{0};
+  // The slot the last filed day owns, so a day measured again rewrites itself.
+  bool              daily_slot_valid_{false};
+  size_t            daily_last_pos_{0};
+  uint32_t          daily_last_ts_{0};
   DailyPerfTracker  daily_perf_;
 
 

@@ -30,15 +30,26 @@ public:
         }
 
         if (day_key != last_day_) {
-            out->day_ts = day_ts_;
-            for (size_t i = 0; i < 6; i++) out->values[i] = acc_[i];
-            // The new day starts here; nothing carries over from the old one.
-            last_day_ = day_key;
-            day_ts_ = ts - (uint32_t) secs_today;
+            // The day key steps into tomorrow and back at the FTC clock's hour==24 clamp, so a filed day is continued and only re-reported once it measures more.
+            const uint32_t enter_ts = ts - (uint32_t) secs_today;
+            const float *filed = filed_for(day_ts_);
+            DailyClose closing{};
+            closing.day_ts = day_ts_;
+            bool grew = filed == nullptr;
             for (size_t i = 0; i < 6; i++) {
-                acc_[i] = 0.0f;
+                closing.values[i] = filed ? std::max(filed[i], acc_[i]) : acc_[i];
+                if (filed && closing.values[i] > filed[i] + 0.001f) grew = true;
+            }
+            const float *carry = filed_for(enter_ts);
+            last_day_ = day_key;
+            day_ts_ = enter_ts;
+            for (size_t i = 0; i < 6; i++) {
+                acc_[i] = carry ? carry[i] : 0.0f;
                 last_seen_[i] = v[i];
             }
+            if (!grew) return false;
+            remember(closing.day_ts, closing.values, enter_ts);
+            *out = closing;
             return true;
         }
 
@@ -56,8 +67,27 @@ public:
 private:
     static float value_or(float x) { return std::isnan(x) ? 0.0f : std::max(x, 0.0f); }
 
+    // Filed totals of the two most recent days: the excursion files the day it stepped into in between.
+    const float *filed_for(uint32_t day_ts) const {
+        if (filed_ts_[0] == day_ts) return filed_[0];
+        if (filed_ts_[1] == day_ts) return filed_[1];
+        return nullptr;
+    }
+    void remember(uint32_t day_ts, const float values[6], uint32_t running_ts) {
+        int at;
+        if (filed_ts_[0] == day_ts)     at = 0;
+        else if (filed_ts_[1] == day_ts) at = 1;
+        else if (filed_ts_[0] == 0)      at = 0;
+        else if (filed_ts_[1] == 0)      at = 1;
+        else                             at = filed_ts_[0] == running_ts ? 1 : 0;
+        filed_ts_[at] = day_ts;
+        for (size_t i = 0; i < 6; i++) filed_[at][i] = values[i];
+    }
+
     float    last_seen_[6] = {NAN, NAN, NAN, NAN, NAN, NAN};
     float    acc_[6]       = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float    filed_[2][6]  = {{0.0f}, {0.0f}};
+    uint32_t filed_ts_[2]  = {0, 0};
     int32_t  last_day_     = -1;
     uint32_t day_ts_       = 0;
 };

@@ -2783,9 +2783,13 @@ function perfCards(r, dayLabel) {
 async function renderDailyPerf(dateVal) {
     // Calendar mode reads only the chosen day's own LFS record — no fallback.
     // A day without a record shows empty cards, never another day's numbers.
+    // A flash written before the day close stopped filing a day twice can still
+    // hold the empty first filing of a date, so the fullest record wins.
     try {
         const rs = await (await fetch('/dashboard/daily')).json();
-        const r = rs.find(x => x.d === dateVal);
+        const total = x => x.hc + x.hp + x.cc + x.cp + x.dc + x.dp;
+        let r = null;
+        for (const x of rs) if (x.d === dateVal && (!r || total(x) > total(r))) r = x;
         perfCards(r || null, r ? dateVal : '');
     } catch (e) { perfCards(null); }
 }
