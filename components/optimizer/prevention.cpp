@@ -110,9 +110,9 @@ namespace esphome
                 return;
             }
 
-            if (!this->predictive_cycle_enabled() && !this->aa_enabled())
+            if (!this->predictive_cycle_enabled())
             {
-                // Feature turned off — undo any boost we still have applied.
+                // Switched off — undo any boost still applied; auto-adaptive is no opt-in.
                 this->clear_predictive_boost_(OptimizerZone::ZONE_1, true);
                 this->clear_predictive_boost_(OptimizerZone::ZONE_2, true);
                 this->update_boost_sensor();

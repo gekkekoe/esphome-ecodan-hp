@@ -369,7 +369,7 @@ switch:
   - platform: template
     name: ${predictive_short_cycle_control_enabled}
     id: predictive_short_cycle_control_enabled
-    restore_mode: RESTORE_DEFAULT_OFF
+    restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
 
   - platform: template

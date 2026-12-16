@@ -26,10 +26,9 @@ namespace esphome
             if (!this->is_dhw_active(status) && !post_dhw_window)
                 return;
 
-            if ((this->state_.status_short_cycle_lockout != nullptr && this->state_.status_short_cycle_lockout->state)
-                || (this->state_.auto_adaptive_control_enabled != nullptr && !this->state_.auto_adaptive_control_enabled->state)) {
+            // The lockout owns the setpoint while it holds.
+            if (this->state_.status_short_cycle_lockout != nullptr && this->state_.status_short_cycle_lockout->state)
                 return;
-            }
 
             if (status.should_guard_primary_feed_temp()) {
                 if (zone != OptimizerZone::SINGLE)
@@ -47,6 +46,16 @@ namespace esphome
                 if (zone != OptimizerZone::SINGLE) {
                     return;
                 }
+            }
+
+            // Guard switched off: hand back the setpoint the hot-water run borrowed.
+            if (!this->predictive_cycle_enabled()) {
+                const float saved = (zone == OptimizerZone::ZONE_2) ? this->dhw_old_z2_setpoint_
+                                                                    : this->dhw_old_z1_setpoint_;
+                if (!std::isnan(saved) && !status.DefrostActive)
+                    this->set_flow_temp(saved, zone);
+                this->clear_dhw_follow_state_(status, zone);
+                return;
             }
 
             if (this->is_cooling_mode(status, zone))

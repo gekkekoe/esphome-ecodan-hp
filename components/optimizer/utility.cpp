@@ -320,6 +320,9 @@ namespace esphome
 
         float Optimizer::enforce_step_limit(const ecodan::Status &status, OptimizerZone zone, float calculated_flow, bool is_cooling_mode)
         {
+            // The guard switch owns every step limit: AA write, ODIN command, boost.
+            if (!this->predictive_cycle_enabled()) return calculated_flow;
+
             // The step limit only protects a running compressor.
             if (!this->is_compressor_active(status)) return calculated_flow;
 
@@ -361,6 +364,20 @@ namespace esphome
             }
 
             return calculated_flow;
+        }
+
+        // Post-DHW the setpoint settles onto the arriving water, not onto the target.
+        float Optimizer::post_dhw_settle_(const ecodan::Status &status, OptimizerZone zone, float target)
+        {
+            if (!this->predictive_cycle_enabled() || !this->is_post_dhw_window(status)) return target;
+
+            const float step_feed = this->step_limit_feed(zone);
+            if (isnan(step_feed) || std::fabs(step_feed - target) < MAX_FEED_STEP_CHANGE) return target;
+
+            const float trailed = this->round_nearest(step_feed - 0.5f);
+            ESP_LOGI(OPTIMIZER_TAG, "Z%d Post-DHW: trailing flow %.2f°C instead of target %.2f°C",
+                     (int)zone, trailed, target);
+            return trailed;
         }
 
         float Optimizer::apply_flow_limits(OptimizerZone zone, float calculated)
