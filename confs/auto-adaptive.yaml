@@ -453,7 +453,10 @@ button:
 interval:
   - interval: 30s
     then:
-      - lambda: id(optimizer_ptr)->check_lockout_expiration();
+      # trigger_dhw_script sets the flags it saved back when it ends: release a lockout after it, not in between
+      - lambda: |-
+          if (!id(trigger_dhw_script).is_running())
+            id(optimizer_ptr)->check_lockout_expiration();
       - lambda: id(optimizer_ptr)->predictive_short_cycle_check();
       - lambda: id(optimizer_ptr)->oil_return_check();
   - interval: ${update_interval_minutes}

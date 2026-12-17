@@ -183,6 +183,11 @@ namespace ecodan
             cmd[10] = value;
         }
 
+        // what the status will show once the heat pump applies this SET: the flags in the mask (cmd[1]) take the new value
+        auto mask = static_cast<CONTROLLER_FLAG>(cmd[1]);
+        auto expected = (get_svc_flags_expected() & ~mask) | (on ? (flag & mask) : CONTROLLER_FLAG{});
+        pendingControllerFlags = expected & ~(CONTROLLER_FLAG::FORCED_DHW | CONTROLLER_FLAG::HOLIDAY_MODE);
+
         ESP_LOGD(TAG, "controller SET flag=0x%02X on=%d queued", static_cast<uint8_t>(flag), (int)on);
         //ESP_LOGW(TAG, cmd.debug_dump_packet().c_str());
         schedule_cmd(cmd);

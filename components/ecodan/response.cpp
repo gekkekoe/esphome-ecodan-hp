@@ -476,6 +476,12 @@ namespace ecodan
             status.ServerControl = res[10] != 0;
             publish_state("status_server_control", status.ServerControl);
 
+            // the last controller SET is applied (with server control off, the prohibit flags do not matter)
+            if (pendingControllerFlags.has_value() &&
+                (status.ServerControl ? status.get_svc_flags() == *pendingControllerFlags
+                                      : (*pendingControllerFlags & CONTROLLER_FLAG::SERVER_CONTROL) != CONTROLLER_FLAG::SERVER_CONTROL))
+                pendingControllerFlags.reset();
+
             // set status for svc switches
             publish_state("status_server_control_prohibit_dhw", status.ServerControl ? status.ProhibitDhw : false);
             publish_state("status_server_control_prohibit_heating_z1", status.ServerControl ? status.ProhibitHeatingZ1 : false);
