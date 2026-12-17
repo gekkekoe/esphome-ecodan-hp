@@ -193,6 +193,11 @@ namespace esphome
                 {
                     this->state_.ecodan_instance->set_controller_mode(esphome::ecodan::CONTROLLER_FLAG::SERVER_CONTROL, false);
                 }
+
+                // A lost SET would leave heating prohibited: check_lockout_release_ sends it again until the heat pump reports it
+                this->lockout_release_flags_ = this->state_.ecodan_instance->get_svc_flags_expected();
+                this->lockout_release_resends_ = LOCKOUT_RELEASE_MAX_RESENDS;
+                this->lockout_release_ftc_time_ = this->state_.ecodan_instance->get_status().timestamp();
             }
 
             this->state_.lockout_expiration_timestamp = 0;
@@ -303,12 +308,44 @@ namespace esphome
             }
         }
 
+        // Send the lockout release again while the heat pump has not reported it and no other controller SET
+        // replaced it, at most LOCKOUT_RELEASE_MAX_RESENDS times. No new heat pump time (line silent): wait.
+        void Optimizer::check_lockout_release_()
+        {
+            if (this->lockout_release_resends_ <= 0)
+                return;
+
+            auto pending = this->state_.ecodan_instance->get_svc_flags_pending();
+            if (!pending.has_value() || *pending != this->lockout_release_flags_)
+            {
+                this->lockout_release_resends_ = 0;
+                return;
+            }
+
+            time_t now = this->state_.ecodan_instance->get_status().timestamp();
+            if (now == -1 || now == this->lockout_release_ftc_time_)
+                return;
+            this->lockout_release_ftc_time_ = now;
+
+            this->lockout_release_resends_--;
+            ESP_LOGW(OPTIMIZER_CYCLE_TAG, "Heat pump has not reported the lockout release (flags 0x%02X). Sending it again (%d left).",
+                     static_cast<uint8_t>(*pending), this->lockout_release_resends_);
+            auto server_control = esphome::ecodan::CONTROLLER_FLAG::SERVER_CONTROL;
+            if ((*pending & server_control) == server_control)
+                this->state_.ecodan_instance->set_controller_mode(*pending, true);
+            else
+                this->state_.ecodan_instance->set_controller_mode(server_control, false);
+        }
+
         void Optimizer::check_lockout_expiration()
         {
             uint32_t expiration = this->state_.lockout_expiration_timestamp;
 
             if (expiration == 0)
+            {
+                this->check_lockout_release_();
                 return;
+            }
 
             auto &status = this->state_.ecodan_instance->get_status();
             time_t current_time_signed = status.timestamp();
