@@ -161,6 +161,7 @@ namespace ecodan
         std::atomic<uint8_t> pending_res_type_{0};
         std::atomic<uint8_t> pending_payload_type_{0};
         std::atomic<uint32_t> pending_sent_ms_{0};
+        std::atomic<uint8_t> pending_from_slave_{0};
         ResponseCache response_cache_;
         // Our WP session is always (re)established by handle_loop; the slave
         // connecting to us needs no separate trigger.
@@ -173,7 +174,7 @@ namespace ecodan
         SemaphoreHandle_t uart_tx_mutex_ = nullptr;
 
         void on_shutdown() override;
-        bool serial_tx(Message& msg);
+        bool serial_tx(Message& msg, bool from_slave = false);
         
         bool disconnect();
         void reset_connection() {
@@ -203,7 +204,7 @@ namespace ecodan
 
         void proxy_ping();
         bool proxy_available();
-        void mark_request_pending(Message& msg);
+        void mark_request_pending(Message& msg, bool from_slave);
         void clear_request_pending();
         bool request_in_flight();
         bool shadow_connected();

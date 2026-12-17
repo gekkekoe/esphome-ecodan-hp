@@ -21,7 +21,7 @@ namespace ecodan
     // passes) proxy queries are answered from the response cache instead of
     // reaching the slave.
 
-    void EcodanHeatpump::mark_request_pending(Message& msg)
+    void EcodanHeatpump::mark_request_pending(Message& msg, bool from_slave)
     {
         uint8_t res_type = 0;
         switch (msg.type())
@@ -33,11 +33,14 @@ namespace ecodan
             res_type = static_cast<uint8_t>(MsgType::SET_RES);
             break;
         default:
+            pending_from_slave_.store(0);
             clear_request_pending();
             return;
         }
 
+        pending_from_slave_.store(from_slave ? 1 : 0);
         pending_payload_type_.store(msg.payload_type<uint8_t>());
+
         pending_sent_ms_.store(millis());
         pending_res_type_.store(res_type);  // publish last: window opens here
     }

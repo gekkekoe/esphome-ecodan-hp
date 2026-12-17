@@ -404,7 +404,7 @@ namespace ecodan
         }
 
 
-        if (!serial_tx(pending_cmd.message)) {
+        if (!serial_tx(pending_cmd.message, pending_cmd.from_slave)) {
             ESP_LOGE(TAG, "Failed to send command to serial.");
             reset_connection();
             return false;

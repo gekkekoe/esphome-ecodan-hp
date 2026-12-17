@@ -143,15 +143,18 @@ namespace ecodan
                     const bool matching_response = request_in_flight() &&
                         pending_res_type_.load() == static_cast<uint8_t>(buffer.type()) &&
                         buffer.payload_type<uint8_t>() == pending_payload_type_.load();
+                    // A slave GET leaves as our own command: this bit is what tells its answer apart.
+                    const bool answer_for_slave = matching_response && pending_from_slave_.load() != 0;
                     if (matching_response)
                         clear_request_pending();
 
                     // Learn every slave answer, proxy-initiated ones included.
                     response_cache_.fill(buffer.buffer(), buffer.get_write_offset());
 
-                    // Own GET answers are not mirrored back: the proxy never
-                    // asked for them. SET acks keep being mirrored as before.
-                    if (this->proxy_available() && !(matching_response && buffer.type() == MsgType::GET_RES))
+                    // Only an answer to a poll the slave never asked about is
+                    // kept from it; its own answers and every SET ack go back.
+                    if (this->proxy_available() &&
+                        (answer_for_slave || !(matching_response && buffer.type() == MsgType::GET_RES)))
                         this->write_proxy(buffer.buffer(), buffer.get_write_offset());
                     // enqueue full packet 
                     if (uxQueueSpacesAvailable(this->rx_message_queue_) == 0) {
@@ -208,7 +211,7 @@ namespace ecodan
         }
     }    
 
-    bool EcodanHeatpump::serial_tx(Message& msg)
+    bool EcodanHeatpump::serial_tx(Message& msg, bool from_slave)
     {
         if (!uart_)
         {
@@ -221,7 +224,7 @@ namespace ecodan
             uart_->write_array(msg.buffer(), msg.size());
             xSemaphoreGive(this->uart_tx_mutex_);
             // Opens the MITM bus-owning window until our answer arrives.
-            mark_request_pending(msg);
+            mark_request_pending(msg, from_slave);
         } else {
             ESP_LOGE(TAG, "failed to acquire uart_tx_mutex");
         }

@@ -18,7 +18,7 @@ namespace ecodan
     class ResponseCache {
     public:
         static constexpr size_t MAX_ENTRIES = 32;
-        static constexpr uint32_t DEFAULT_TTL_MS = 15 * 1000;
+        static constexpr uint32_t DEFAULT_TTL_MS = 10 * 1000;
         static constexpr uint32_t STATIC_TTL_MS = 600 * 1000;
 
         // Remember a slave response frame. Non-response or malformed frames are ignored.
