@@ -200,6 +200,30 @@ namespace ecodan
         schedule_cmd(cmd);
     }
 
+    void EcodanHeatpump::set_capacity_limit(uint8_t percent)
+    {
+        // Index: 0 = 100 %, 1..9 = 10..90 %, 10 = 0 %; only flag2 bit 0x04 is set, so no other controller flag moves.
+        uint8_t index;
+        if (percent >= 100) {
+            index = 0;
+        } else if (percent == 0) {
+            index = 10;
+        } else {
+            index = percent / 10;
+            if (index < 1) index = 1;
+            if (index > 9) index = 9;
+        }
+        capacity_limit_percent_ = index == 0 ? 100 : (index >= 10 ? 0 : index * 10);
+
+        Message cmd{MsgType::SET_CMD, SetType::CONTROLLER_SETTING};
+        cmd[1] = 0;
+        cmd[2] = static_cast<uint8_t>(CONTROLLER_FLAG2::CAPACITY_LIMIT);
+        cmd[13] = index;
+
+        ESP_LOGD(TAG, "capacity limit SET %u %% (index %u) queued", capacity_limit_percent_, (unsigned) index);
+        schedule_cmd(cmd);
+    }
+
     bool EcodanHeatpump::schedule_cmd(Message& cmd)
     {   
         cmdQueue.push_back(QueuedCommand{std::move(cmd), 0, 0});

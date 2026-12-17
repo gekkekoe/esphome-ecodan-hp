@@ -47,6 +47,12 @@ namespace ecodan
         SERVER_CONTROL = 0x80
     };
 
+    // Second flag byte (payload [2]) of SET 0x34; the capacity limit does not live in flag1.
+    enum class CONTROLLER_FLAG2 : uint8_t
+    {
+        CAPACITY_LIMIT = 0x04
+    };
+
 #define SET_SETTINGS_FLAG_ZONE_TEMPERATURE 0x80
 #define SET_SETTINGS_FLAG_DHW_TEMPERATURE 0x20
 #define SET_SETTINGS_FLAG_HP_MODE_ZONE1 0x08

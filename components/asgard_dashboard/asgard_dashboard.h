@@ -84,6 +84,11 @@ struct DashboardSnapshot {
   bool monobloc{false};
   float oil_return_low_speed_hours{NAN};
 
+  // Compressor capacity limit: what we asked for and what the FTC is really sending outdoors.
+  int capacity_limit_requested{100};
+  int capacity_limit_active{100};
+  bool capacity_limit_override{false};
+
   // Virtual thermostat wiring test (/vt-test): raw bus facts plus driven relay
   int dip1{-1};
   int dip2{-1};
@@ -692,6 +697,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   DashboardSnapshot current_snapshot_;
   SemaphoreHandle_t snapshot_mutex_ = NULL;
   uint32_t          last_snapshot_time_{0};
+  uint32_t          last_capacity_send_{0};
   void update_snapshot_();
 
 

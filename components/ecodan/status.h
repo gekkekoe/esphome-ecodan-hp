@@ -177,6 +177,8 @@ namespace ecodan
 
         // Efficiency
         uint8_t CompressorFrequency {0};
+        // Capacity limit the FTC sends outdoors (GET 0x05 byte 5): 0 = 100 %, 1..9 = 10..90 %, 10 = 0 %.
+        uint8_t CapacityLimitActiveIndex {0};
         //uint8_t CompressorOperatingLevel {0};
         bool CompressorOn = false;
 

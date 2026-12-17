@@ -10,7 +10,10 @@ namespace esphome
 
         float Optimizer::calculate_smart_boost(int profile, float error) {
 
-            if (!this->state_.smart_boost_enabled->state) {
+            // Under a compressor cap a boosted flow target cannot be paid for in Hz, so no boost.
+            const bool capped = this->state_.ecodan_instance != nullptr &&
+                                this->state_.ecodan_instance->get_capacity_limit() < 100;
+            if (!this->state_.smart_boost_enabled->state || capped) {
                 this->current_stagnation_boost_ = 1.0f;
                 this->stagnation_start_time_ = 0;
                 return 1.0f;

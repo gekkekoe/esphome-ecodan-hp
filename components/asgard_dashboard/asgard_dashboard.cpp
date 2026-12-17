@@ -103,6 +103,12 @@ void EcodanDashboard::loop() {
     last_snapshot_time_ = now;
     update_snapshot_();
   }
+  // The FTC keeps a limit until it reboots, so an active one is refreshed like a keep-alive.
+  if (this->ecodan_ != nullptr && this->ecodan_->get_capacity_limit() < 100 &&
+      now - last_capacity_send_ >= 60000) {
+    last_capacity_send_ = now;
+    this->ecodan_->set_capacity_limit(this->ecodan_->get_capacity_limit());
+  }
 
   // A hand-closed contact from /vt-test is a continuous heat demand: release it
   // on timeout, and immediately when the thermostat takes the zone back.
@@ -394,6 +400,17 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
       if (reboot_button_ != nullptr) reboot_button_->press();
       return;
   }
+  // Compressor capacity limit: 0 = stop, 10..100 in 10 % steps; any other value floors to a step.
+  if (key == "capacity_limit") {
+      if (ecodan_ == nullptr) return;
+      int pct = (int) fval;
+      if (pct <= 0) pct = 0;
+      else if (pct < 10) pct = 10;
+      else { if (pct > 100) pct = 100; pct = (pct / 10) * 10; }
+      ecodan_->set_capacity_limit((uint8_t) pct);
+      ESP_LOGI(TAG, "Compressor capacity limit set to %d %% from the dashboard", pct);
+      return;
+  }
 
   auto doSwitch = [&](switch_::Switch *sw) {
     if (!sw) { ESP_LOGW(TAG, "Switch not configured: key=%s", key.c_str()); return; }
@@ -671,6 +688,11 @@ void EcodanDashboard::update_snapshot_() {
     current_snapshot_.z2_feed_temp = st.z2_feed_temperature();
     current_snapshot_.z2_return_temp = st.z2_return_temperature();
     current_snapshot_.mixing_tank_temp = st.has_mixing_tank() ? st.MixingTankTemperature : NAN;
+    current_snapshot_.capacity_limit_requested = ecodan_->get_capacity_limit();
+    const uint8_t cap_idx = st.CapacityLimitActiveIndex;
+    current_snapshot_.capacity_limit_active = cap_idx == 0 ? 100 : (cap_idx >= 10 ? 0 : cap_idx * 10);
+    current_snapshot_.capacity_limit_override =
+        current_snapshot_.capacity_limit_active != current_snapshot_.capacity_limit_requested;
   }
   current_snapshot_.outside_temp = get_f(outside_temp_);
   current_snapshot_.liquid_pipe_temp = get_f(liquid_pipe_temp_);
@@ -1070,6 +1092,9 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_n("oil_return_flow_delta_k", snap.num_oil_return_flow_delta_k.val);
   p_lim("oil_return_flow_delta_k_lim", snap.num_oil_return_flow_delta_k);
   p_f("oil_return_low_speed_hours", snap.oil_return_low_speed_hours);
+  p_n("capacity_limit_requested", snap.capacity_limit_requested);
+  p_n("capacity_limit_active",    snap.capacity_limit_active);
+  p_b("capacity_limit_override",  snap.capacity_limit_override);
 
   if (!flush()) { httpd_resp_send_chunk(req, nullptr, 0); return; }
 

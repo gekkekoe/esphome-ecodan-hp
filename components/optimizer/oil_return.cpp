@@ -30,7 +30,9 @@ namespace esphome
                 return (n != nullptr && !std::isnan(n->state)) ? n->state : fallback;
             };
             const bool monobloc = status.is_monobloc();
-            const bool enabled = !monobloc &&
+            // A compressor cap forbids the very Hz step-up this boost asks for, so it stays armed-off.
+            const bool capped = this->state_.ecodan_instance->get_capacity_limit() < 100;
+            const bool enabled = !monobloc && !capped &&
                 this->state_.oil_return_enabled != nullptr && this->state_.oil_return_enabled->state;
             const float low_hz     = num_val(this->state_.oil_return_low_freq, 32.0f);
             const float low_hours  = num_val(this->state_.oil_return_low_hours, 6.0f);
