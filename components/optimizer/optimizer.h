@@ -29,6 +29,11 @@ namespace esphome
       int   active_lockout_strategy_      = 0;
       float flow_lockout_old_z1_setpoint_ = NAN;
       float flow_lockout_old_z2_setpoint_ = NAN;
+      // Server Control release: the flags it sent, and how often it may still be sent again
+      esphome::ecodan::CONTROLLER_FLAG lockout_release_flags_{};
+      int    lockout_release_resends_ = 0;
+      time_t lockout_release_ftc_time_ = -1;
+      static constexpr int LOCKOUT_RELEASE_MAX_RESENDS = 10;
 
       // Compressor / defrost tracking
       struct DefrostState {
@@ -142,6 +147,7 @@ namespace esphome
       void predictive_short_cycle_check_for_zone_(const ecodan::Status &status, OptimizerZone zone, bool is_cooling);
       void clear_predictive_boost_(OptimizerZone zone, bool restore);
       void apply_flow_lockout_setpoint_(const ecodan::Status &status, OptimizerZone zone, float actual_flow_temp, bool initial);
+      void check_lockout_release_();
 
       // ── utility.cpp ───────────────────────────────────────────────────
       bool  is_system_hands_off(const ecodan::Status &status);

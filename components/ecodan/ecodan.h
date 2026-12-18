@@ -115,6 +115,10 @@ namespace ecodan
         void set_dallas_hp_return_temperature(float value) { status.HpDallasReturnTemperature = value; }
         const Status& get_status() const { return status; }
         std::optional<CONTROLLER_FLAG> get_svc_state_before_lockout() { return serverControlFlagBeforeLockout; }
+        // Flags the last controller SET asks for, until a status poll reports them
+        std::optional<CONTROLLER_FLAG> get_svc_flags_pending() const { return pendingControllerFlags; }
+        // Flags as they will be once that SET is applied; get_svc_flags() can still show the old ones for a poll cycle
+        CONTROLLER_FLAG get_svc_flags_expected() const { return pendingControllerFlags.value_or(status.get_svc_flags()); }
 
     protected:
         std::map<std::string, sensor::Sensor*> sensors;
@@ -153,6 +157,7 @@ namespace ecodan
 
         std::optional<CONTROLLER_FLAG> serverControlFlagBeforeLockout = {};
         uint8_t capacity_limit_percent_ = 100;
+        std::optional<CONTROLLER_FLAG> pendingControllerFlags = {};
         std::deque<QueuedCommand> cmdQueue;
 
         std::atomic<std::chrono::steady_clock::time_point> last_proxy_activity_;
