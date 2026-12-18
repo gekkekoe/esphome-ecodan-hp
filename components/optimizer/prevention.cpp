@@ -182,8 +182,7 @@ namespace esphome
                 {
                     auto flag = *flag_before_lockout;
 
-                    auto &status = this->state_.ecodan_instance->get_status();
-                    auto current_flag = status.get_svc_flags();
+                    auto current_flag = this->state_.ecodan_instance->get_svc_flags_expected();
                     auto dhw_mask = esphome::ecodan::CONTROLLER_FLAG::PROHIBIT_DHW;
                     flag = (flag & ~dhw_mask) | (current_flag & dhw_mask);
 
@@ -273,9 +272,10 @@ namespace esphome
             }
             else
             {
-                auto flag = status.get_svc_flags();
+                // right after a controller SET (e.g. the end of the Regular DHW script) the status still shows the old flags
+                auto flag = this->state_.ecodan_instance->get_svc_flags_expected();
 
-                if (status.ServerControl)
+                if ((flag & esphome::ecodan::CONTROLLER_FLAG::SERVER_CONTROL) == esphome::ecodan::CONTROLLER_FLAG::SERVER_CONTROL)
                     this->state_.ecodan_instance->set_svc_state_before_lockout(flag);
                 else
                     this->state_.ecodan_instance->reset_svc_state_before_lockout();
