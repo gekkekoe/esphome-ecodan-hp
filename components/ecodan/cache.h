@@ -10,16 +10,17 @@ namespace ecodan
 {
     // Man-in-the-middle response cache.
     //
-    // Serves proxy queries from snooped slave responses while one of our own
-    // requests owns the half-duplex bus. Everything observed is cached by
+    // Serves proxy queries from snooped slave responses; the proxy poll list keeps
+    // the entries fresh. Everything observed is cached by
     // (payload type, request code) with no allow list, so commands we never
     // issue ourselves are answered from cache too once seen the first time.
 
     class ResponseCache {
     public:
-        static constexpr size_t MAX_ENTRIES = 32;
-        static constexpr uint32_t DEFAULT_TTL_MS = 15 * 1000;
-        static constexpr uint32_t STATIC_TTL_MS = 600 * 1000;
+        // 35 polled types plus service-code and configuration answers.
+        static constexpr size_t MAX_ENTRIES = 48;
+        // Staleness fuse, not a serving window: polled entries stay far younger.
+        static constexpr uint32_t DEFAULT_TTL_MS = 60 * 1000;
 
         // Remember a slave response frame. Non-response or malformed frames are ignored.
         void fill(const uint8_t* buffer, uint8_t length);
@@ -44,7 +45,6 @@ namespace ecodan
 
         // (payload type, sub) of a request or response frame; type 0 marks an unusable frame.
         static void key(const uint8_t* buffer, uint8_t length, uint8_t* type, uint16_t* sub);
-        static uint32_t ttl_ms(uint8_t type);
 
         Entry entries_[MAX_ENTRIES];
         size_t distinct_types_ = 0;

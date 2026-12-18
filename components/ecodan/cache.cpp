@@ -20,18 +20,6 @@ namespace ecodan
             *sub = (static_cast<uint16_t>(buffer[HEADER_SIZE_A + 1]) << 8) | buffer[HEADER_SIZE_A + 2];
     }
 
-    uint32_t ResponseCache::ttl_ms(uint8_t type)
-    {
-        switch (static_cast<GetType>(type))
-        {
-        case GetType::DATETIME_FIRMWARE:
-        case GetType::HARDWARE_CONFIGURATION:
-            return STATIC_TTL_MS;
-        default:
-            return DEFAULT_TTL_MS;
-        }
-    }
-
     void ResponseCache::fill(const uint8_t* buffer, uint8_t length)
     {
         // Cacheable answers: normal GET responses and configuration (0x7B)
@@ -102,7 +90,7 @@ namespace ecodan
             if (!entry.valid || entry.type != type || entry.sub != sub)
                 continue;
 
-            if (millis() - entry.seen_ms >= ttl_ms(type))
+            if (millis() - entry.seen_ms >= DEFAULT_TTL_MS)
                 break;  // expired: never answer with stale data
 
             hits_++;

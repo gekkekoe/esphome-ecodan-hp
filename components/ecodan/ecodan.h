@@ -156,6 +156,9 @@ namespace ecodan
         std::deque<QueuedCommand> cmdQueue;
 
         std::atomic<std::chrono::steady_clock::time_point> last_proxy_activity_;
+        // A 35-type round at this rate matches the adapter's own sweep rate.
+        static constexpr uint32_t PROXY_POLL_INTERVAL_MS = 600;
+        uint32_t last_proxy_status_poll_ms_ = 0;
 
         static constexpr uint32_t PENDING_TIMEOUT_MS = 1000;
         std::atomic<uint8_t> pending_res_type_{0};

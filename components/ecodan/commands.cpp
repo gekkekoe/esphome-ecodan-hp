@@ -261,11 +261,54 @@ namespace ecodan
         Message{MsgType::GET_CMD, GetType::ENERGY_DELIVERY}
     };
 
+    // Our status list plus every remaining payload type a Procon adapter asks for.
+    #define MAX_PROXY_STATUS_CMD_SIZE 35
+    Message proxyStatusCmdQueue[MAX_PROXY_STATUS_CMD_SIZE] = {
+        Message{MsgType::GET_CMD, GetType::DATETIME_FIRMWARE},
+        Message{MsgType::GET_CMD, GetType::DEFROST_STATE},
+        Message{MsgType::GET_CMD, GetType::ERROR_STATE},
+        Message{MsgType::GET_CMD, GetType::COMPRESSOR_FREQUENCY},
+        Message{MsgType::GET_CMD, GetType::DHW_STATE},
+        Message{MsgType::GET_CMD, GetType::HEATING_POWER},
+        Message{MsgType::GET_CMD, GetType::TEMPERATURE_CONFIG},
+        Message{MsgType::GET_CMD, GetType::SH_TEMPERATURE_STATE},
+        Message{MsgType::GET_CMD, GetType::TEMPERATURE_STATE_A},
+        Message{MsgType::GET_CMD, GetType::TEMPERATURE_STATE_B},
+        Message{MsgType::GET_CMD, GetType::TEMPERATURE_STATE_C},
+        Message{MsgType::GET_CMD, GetType::TEMPERATURE_STATE_D},
+        Message{MsgType::GET_CMD, GetType::EXTERNAL_STATE},
+        Message{MsgType::GET_CMD, GetType::ACTIVE_TIME},
+        Message{MsgType::GET_CMD, GetType::PUMP_STATUS_A},
+        Message{MsgType::GET_CMD, GetType::PUMP_STATUS_B},
+        Message{MsgType::GET_CMD, GetType::FLOW_RATE},
+        Message{MsgType::GET_CMD, GetType::MODE_FLAGS_A},
+        Message{MsgType::GET_CMD, GetType::MODE_FLAGS_B},
+        Message{MsgType::GET_CMD, GetType::ENERGY_USAGE},
+        Message{MsgType::GET_CMD, GetType::ENERGY_DELIVERY},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x06},
+        Message{MsgType::GET_CMD, GetType::DIP_SWITCHES},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x17},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x18},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x19},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1A},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1B},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1C},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1D},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1E},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x1F},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x20},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x27},
+        Message{MsgType::GET_CMD, GetType::UNKNOWN_0x29}
+    };
+
     struct ServiceCodeRuntime {
         Status::REQUEST_CODE Request;
         bool IsOutdoorExtendedThermistor{false};
         uint32_t SecondsBetweenCalls{0};
         std::chrono::time_point<std::chrono::steady_clock> LastAttempt{};
+        // When the unit last ignored this code: asking again sooner only burns
+        // seconds the attached adapter is waiting for.
+        std::chrono::time_point<std::chrono::steady_clock> LastSilence{};
     };
 
     #define MAX_SERVICE_CODE_CMD_SIZE 6
@@ -286,15 +329,20 @@ namespace ecodan
         if (!handle_active_request_codes())
             return false;
 
-        // The proxy owns normal status polling; the service code rotation
-        // below still runs and feeds activeRequestCode, which is dispatched
-        // through handle_active_request_codes() above (MITM cache window).
+        // The service code rotation below runs in proxy mode too and feeds
+        // activeRequestCode, dispatched via handle_active_request_codes() above.
         
         auto static cmdIndex = 0;
         auto static serviceCodeCmdIndex = 0;
         auto static loopIndex = 0;
 
         loopIndex = (loopIndex + 1) % MAX_STATUS_CMD_SIZE;
+
+        // An attached adapter outranks a service code: dispatch_next_cmd() holds
+        // its requests for the whole exchange, and a code the unit ignores costs
+        // the adapter its command timeout.
+        if (proxy_available() && !cmdQueue.empty())
+            return true;
 
         // only execute when we have sensors and a ftc version is known, since ftc7 gets a lot for free
         if (hasRequestCodeSensors && requestCodesEnabled && this->shadow_connected() && loopIndex == 0) {
@@ -306,6 +354,10 @@ namespace ecodan
 
                 // check if svc code should be executed
                 if (status.ReportsExtendedOutdoorUnitThermistors && request.IsOutdoorExtendedThermistor)
+                    continue;
+
+                // A minute of quiet before asking a code the unit ignored.
+                if (std::chrono::steady_clock::now() - request.LastSilence < std::chrono::seconds(60))
                     continue;
 
                 if (request.SecondsBetweenCalls > 0) {
@@ -321,11 +373,23 @@ namespace ecodan
             //ESP_LOGE(TAG, "Active svc: %d", static_cast<int16_t>(activeRequestCode));
             return true;
         }
-        if (proxy_available())
-            return true;
+        // With the adapter attached this poll is what keeps the cache fresh: one
+        // entry per interval, and never on top of traffic that owns the bus.
+        const bool proxy_mode = proxy_available();
+        if (proxy_mode)
+        {
+            if (activeRequestCode != Status::REQUEST_CODE::NONE || request_in_flight() ||
+                millis() - last_proxy_status_poll_ms_ < PROXY_POLL_INTERVAL_MS)
+                return true;
 
-        cmdIndex = (cmdIndex + 1) % (!initialCmdCompleted() ? MAX_INITIAL_CMD_SIZE : MAX_STATUS_CMD_SIZE);
-        auto& cmd = !initialCmdCompleted() ? initialCmdQueue[cmdIndex] : statusCmdQueue[cmdIndex];
+            last_proxy_status_poll_ms_ = millis();
+        }
+
+        const bool initial = !initialCmdCompleted();
+        cmdIndex = (cmdIndex + 1) % (proxy_mode ? MAX_PROXY_STATUS_CMD_SIZE
+                                                : (initial ? MAX_INITIAL_CMD_SIZE : MAX_STATUS_CMD_SIZE));
+        auto& cmd = proxy_mode ? proxyStatusCmdQueue[cmdIndex]
+                               : (initial ? initialCmdQueue[cmdIndex] : statusCmdQueue[cmdIndex]);
         if (!serial_tx(cmd))
         {
             ESP_LOGI(TAG, "Unable to dispatch status update request, flushing queued requests...");
@@ -346,9 +410,14 @@ namespace ecodan
             unsigned long current_time = millis();
             if (current_time - last_svc_request_time >= REQUEST_RETRY_INTERVAL) {
                 
-                // Abort if we have exceeded the maximum number of retries
-                if (activeRequestCodeRetries >= 10) {
-                    ESP_LOGW(TAG, "Service request code %d aborted after 10 retries without valid data.", static_cast<int16_t>(activeRequestCode));
+                // Abort if we have exceeded the maximum number of retries. Every
+                // attempt holds a waiting adapter request for a second, so a
+                // waiting frame cuts the budget to two.
+                if (activeRequestCodeRetries >= (cmdQueue.empty() ? 10 : 2)) {
+                    ESP_LOGW(TAG, "Service request code %d aborted after %d retries without valid data.", static_cast<int16_t>(activeRequestCode));
+                    for (auto& silent : serviceCodeCmdQueue)
+                        if (silent.Request == activeRequestCode)
+                            silent.LastSilence = std::chrono::steady_clock::now();
                     activeRequestCode = Status::REQUEST_CODE::NONE;
                     activeRequestCodeRetries = 0;
                     return true; // Unblock normal polling loop
