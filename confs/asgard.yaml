@@ -14,6 +14,11 @@ substitutions:
     vars: 
       zone_identifier: "z2"
       gpio: "GPIO41"
+  # Second relay pin as a general purpose contact, only when zone2 is absent.
+  spare_relay: !include
+    file: asgard-relay.yaml
+    vars:
+      relay_gpio: "GPIO41"
   z2_odin_forwarder: !include
     file: odin-forwarder-z2.yaml
   # forwarder definitions
@@ -69,7 +74,8 @@ esp32:
 
 packages:
  thermostat-room-0: !include { file: asgard-thermostat.yaml, vars: { zone_identifier: "z1", gpio: "GPIO40" } }
- thermostat-room-1: ${ z2_thermostat if z2_enabled else {} }
+ # One slot: either zone2 or the spare relay, never both (both claim GPIO41).
+ zone2_or_spare: ${ z2_thermostat if z2_enabled else spare_relay }
  dashboard-z1: !include asgard-dashboard-z1.yaml
  odin-settings: !include odin-settings.yaml
  # a package, not a << merge: asgard-sensors.yaml already has switch/select keys

@@ -414,7 +414,8 @@ namespace ecodan
                 // attempt holds a waiting adapter request for a second, so a
                 // waiting frame cuts the budget to two.
                 if (activeRequestCodeRetries >= (cmdQueue.empty() ? 10 : 2)) {
-                    ESP_LOGW(TAG, "Service request code %d aborted after %d retries without valid data.", static_cast<int16_t>(activeRequestCode));
+                    ESP_LOGW(TAG, "Service request code %d aborted after %d retries without valid data.",
+                             static_cast<int16_t>(activeRequestCode), activeRequestCodeRetries);
                     for (auto& silent : serviceCodeCmdQueue)
                         if (silent.Request == activeRequestCode)
                             silent.LastSilence = std::chrono::steady_clock::now();

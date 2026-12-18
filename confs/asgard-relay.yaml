@@ -1,0 +1,23 @@
+# Load only through the zone2_or_spare gate in confs/asgard.yaml: zone2 and this file both claim GPIO41.
+substitutions:
+  relay_id: "spare"
+  relay_name: "spare"
+  conflict_check: ${ z2_enabled.zone2_and_spare_relay_are_mutually_exclusive if z2_enabled else "ok" }
+
+switch:
+  - platform: gpio
+    pin: ${relay_gpio}
+    id: asgard_relay_${relay_id}
+    name: "Hardware Relay ${relay_name}"
+    internal: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  - platform: template
+    name: "Manual Relay ${relay_name}"
+    id: asgard_manual_relay_${relay_id}
+    icon: "mdi:toggle-switch"
+    lambda: 'return id(asgard_relay_${relay_id}).state;'
+    turn_on_action:
+      - switch.turn_on: asgard_relay_${relay_id}
+    turn_off_action:
+      - switch.turn_off: asgard_relay_${relay_id}
