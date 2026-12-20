@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delta-T Flow Calculator</title>
+    <title>Auto-Adaptive (Delta-T) Flow Calculator</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -52,10 +52,31 @@
             box-sizing: border-box;
             font-size: 1rem;
         }
-        input[readonly] {
+        input[readonly], input:disabled, select:disabled {
             background-color: #f0f0f0;
             cursor: not-allowed;
             color: #555;
+        }
+        .check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 400;
+        }
+        .check input { width: auto; }
+        .hint {
+            font-weight: 400;
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 4px;
+        }
+        .profile-info, .summary {
+            background-color: #f9fbfb;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 12px;
+            font-size: 0.9rem;
+            white-space: pre-line;
         }
         table {
             width: 100%;
@@ -77,7 +98,7 @@
             background-color: #fdfdfd;
         }
         tr.highlight {
-            background-color: #fff9c4 !important; 
+            background-color: #fff9c4 !important;
             font-weight: 600;
             border: 2px solid #fbc02d;
         }
@@ -85,221 +106,398 @@
             font-weight: 500;
             text-align: left;
         }
+        .notes {
+            max-width: 1600px;
+            margin: 0 auto 20px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            font-size: 0.92rem;
+        }
+        .notes code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
     </style>
 </head>
 <body>
 
-    <h1>Delta-T (ΔT) Flow Calculator</h1>
+    <h1>Auto-Adaptive (ΔT) Flow Calculator</h1>
 
     <div class="container">
         <div class="controls">
             <h2>Settings</h2>
-            
+
             <div class="control-group">
-                <label for="systemType">1. Choose System Type</label>
+                <label for="systemType">1. Heating System Type</label>
                 <select id="systemType">
-                    <option value="UFH (Gentle / Smoothstep)">UFH (Gentle / Smoothstep)</option>
-                    <option value="UFH * (Responsive / Linear)">UFH * (Responsive / Linear)</option>
-                    <option value="Hybrid (Gentle / Smoothstep)">Hybrid (Gentle / Smoothstep)</option>
-                    <option value="Hybrid * (Responsive / Linear)">Hybrid * (Responsive / Linear)</option>
-                    <option value="Radiators (Gentle / Smoothstep)">Radiators (Gentle / Smoothstep)</option>
-                    <option value="Radiators * (Responsive / Linear)">Radiators * (Responsive / Linear)</option>
+                    <option value="0">Underfloor Heating</option>
+                    <option value="1">Underfloor Heating *</option>
+                    <option value="2">Underfloor Heating + Radiators</option>
+                    <option value="3">Underfloor Heating + Radiators *</option>
+                    <option value="4">Radiators</option>
+                    <option value="5">Radiators *</option>
                 </select>
+                <div class="hint">Odd indices (<code>*</code>) use the linear curve; even indices use smoothstep. Profile constants are fixed in code — see below.</div>
             </div>
 
-            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
-            
             <div class="control-group">
-                <label for="targetTemp">2. Target Room Temp (°C)</label>
+                <label for="mode">2. Mode</label>
+                <select id="mode">
+                    <option value="heating" selected>Heating</option>
+                    <option value="cooling">Cooling</option>
+                </select>
+                <div class="hint">Assumes the AA loop is in an active run (compressor running, fixed flow mode, zone in play, not DHW / defrost / lockout). AA writes nothing otherwise.</div>
+            </div>
+
+            <div class="control-group">
+                <label for="targetTemp">3. Target Room Temp (°C)</label>
                 <input type="number" id="targetTemp" value="20.0" step="0.1">
             </div>
 
             <div class="control-group">
-                <label for="currentTemp">3. Current Room Temp (°C)</label>
+                <label for="currentTemp">4. Current Room Temp (°C)</label>
                 <input type="number" id="currentTemp" value="19.5" step="0.1">
             </div>
 
             <div class="control-group">
-                <label for="returnTemp">4. Current Return Temp (°C)</label>
+                <label for="returnTemp">5. Current Return Temp (°C)</label>
                 <input type="number" id="returnTemp" value="22.0" step="0.5">
+                <div class="hint">During / just after a defrost the code uses the pre-defrost locked return temp instead — enter that value here.</div>
             </div>
 
             <div class="control-group">
-                <label for="outsideTemp">5. Current Outside Temp (°C)</label>
-                <select id="outsideTemp">
-                    <option value="15">15°C (Mild)</option>
-                    <option value="10">10°C</option>
-                    <option value="5">5°C</option>
-                    <option value="0">0°C</option>
-                    <option value="-5" selected>-5°C (Cold)</option>
-                </select>
+                <label for="outsideTemp">6. Current Outside Temp (°C)</label>
+                <input type="number" id="outsideTemp" value="-5.0" step="0.5" min="-15" max="25">
+                <div class="hint">Clamped to −5…15 °C for the cold factor. During a defrost lock the code uses the locked outside temp — enter that value here.</div>
             </div>
 
             <div class="control-group">
-                <label for="bias">6. Setpoint Bias (°C)</label>
-                <input type="number" id="bias" value="0.0" step="0.1">
+                <label for="bias">7. Setpoint Bias (°C)</label>
+                <input type="number" id="bias" value="0.0" step="0.1" min="-2.5" max="2.5">
             </div>
 
             <div class="control-group">
-                <label for="flowRate">7. Flow Rate (L/m)</label>
+                <label for="feedTemp">8. Feed Temp — step-limit reference (°C)</label>
+                <input type="number" id="feedTemp" value="28.0" step="0.1">
+                <div class="hint">The measured feed of the circuit the setpoint governs (zone feed with independent zone temps, else the heat pump feed). The 1.0 °C step window is measured against this.</div>
+            </div>
+
+            <div class="control-group">
+                <label for="flowRate">9. Flow Rate (L/min)</label>
                 <input type="number" id="flowRate" value="21.0" step="0.5">
+                <div class="hint">Display only — the AA calculation does not use flow rate. Used for the implied output column.</div>
             </div>
 
             <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
 
             <div class="control-group">
-                <label for="coldFactorBase">8. Cold Factor</label>
-                <input type="text" id="coldFactorBase" readonly>
-            </div>
-            
-            <div class="control-group">
-                <label for="maxDeltaT">9. Max Delta T (°C)</label>
-                <input type="number" id="maxDeltaT" step="0.1">
+                <label>Profile (fixed in <code>get_heating_profile_()</code>)</label>
+                <div class="profile-info" id="profileInfo"></div>
             </div>
 
             <div class="control-group">
-                <label for="maxError">10. Max Error Range (°C)</label>
-                <input type="number" id="maxError" step="0.1">
+                <label>Derived from outside temp</label>
+                <div class="profile-info" id="derivedInfo"></div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
+
+            <div class="control-group">
+                <label for="minHeat">10. Min Heating Flow Temp (°C)</label>
+                <input type="number" id="minHeat" value="25.0" step="0.5" min="23" max="40">
+            </div>
+            <div class="control-group">
+                <label for="maxHeat">11. Max Heating Flow Temp (°C)</label>
+                <input type="number" id="maxHeat" value="32.0" step="0.5" min="25" max="55">
+                <div class="hint">Defaults from <code>confs/auto-adaptive.yaml</code>. If min &gt; max, the code collapses min to max.</div>
+            </div>
+            <div class="control-group">
+                <label for="minCool">12. Min Cooling Flow Temp (°C)</label>
+                <input type="number" id="minCool" value="18.0" step="0.1" min="5" max="25">
+                <div class="hint">Cooling floor only. The cooling smart-start cap applies to external / ODIN writes, not to AA's own writes (AA writes cooling only while cooling is active).</div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
+
+            <div class="control-group">
+                <label class="check"><input type="checkbox" id="guardEnabled" checked> Predictive short-cycle guard on</label>
+                <div class="hint">When on and the compressor is running, a heating target ≥1.0 °C below the feed is lifted to <code>feed − 1.0</code>; cooling mirrored to <code>feed + 1.0</code>.</div>
+            </div>
+
+            <div class="control-group">
+                <label class="check"><input type="checkbox" id="postDhw"> Post-DHW settle window</label>
+                <div class="hint">Heating only, after the flow limits: if the result is ≥1.0 °C away from the feed, it is replaced by <code>round(feed − 0.5)</code>.</div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
+
+            <div class="control-group">
+                <label class="check"><input type="checkbox" id="smartBoostEnabled"> Smart Boost enabled</label>
+                <div class="hint">Heating only. Models a fresh stagnation at a constant error &gt; 0.1 °C: boost starts after the profile's initial wait and steps up every step interval, up to the cap. Decay on improving error is not modelled.</div>
+            </div>
+            <div class="control-group">
+                <label for="stuckMinutes">13. Stagnation duration (min)</label>
+                <input type="number" id="stuckMinutes" value="0" step="1" min="0">
+            </div>
+            <div class="control-group">
+                <label for="capacityLimit">14. Compressor capacity limit (%)</label>
+                <input type="number" id="capacityLimit" value="100" step="1" min="0" max="100">
+                <div class="hint">Below 100 % the boost is disabled entirely.</div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px dashed #ccc; margin: 20px 0;">
+
+            <div class="control-group">
+                <label class="check"><input type="checkbox" id="defrostEnabled"> Defrost risk handling enabled</label>
+            </div>
+            <div class="control-group">
+                <label for="minutesSinceDefrost">15. Minutes since defrost (leave empty = none)</label>
+                <input type="number" id="minutesSinceDefrost" step="0.5" min="0" placeholder="">
+                <div class="hint">Heating only. The ramp applies when outside is −2…3 °C and the elapsed time is inside the profile's defrost memory (UFH 35 min, mixed 25 min, radiators 15 min): the ΔT climbs linearly from the base ΔT back to the requested ΔT.</div>
             </div>
         </div>
 
         <div class="output">
             <h2>Results</h2>
+            <div class="summary" id="summary"></div>
             <table id="resultsTable">
                 <thead>
                     <tr>
                         <th>Error</th>
                         <th>Room Temp</th>
                         <th>Dyn Min ΔT</th>
+                        <th>Eff. Error Range</th>
                         <th>Error Factor</th>
+                        <th>Boost</th>
                         <th>Target ΔT</th>
-                        <th>Calc Flow</th>
+                        <th>Raw Flow</th>
+                        <th>Final Flow</th>
                         <th>Output (kW)</th>
                     </tr>
                 </thead>
                 <tbody id="resultsBody">
                 </tbody>
             </table>
+            <p class="hint">Highlighted row = the error implied by the current room temp and the (biased) target. Target ΔT is the ΔT actually used — base ΔT when a heating setpoint is reached, ramped ΔT during defrost recovery. Final Flow is after rounding (heating only), the 1.0 °C step limit and the zone limits.</p>
         </div>
+    </div>
+
+    <div class="notes">
+        <h2 style="margin-top:0">How this maps to the code</h2>
+        <p>Single-zone model of <code>components/optimizer/auto_adaptive.cpp</code> (<code>process_adaptive_zone_</code>, <code>calculate_heating_flow_</code>, <code>calculate_cooling_flow_</code>), <code>smart_boost.cpp</code> and <code>utility.cpp</code> (<code>apply_flow_limits</code> / <code>enforce_step_limit</code>). Steps:</p>
+        <ol>
+            <li><code>error = (target + bias) − current</code> for heating, reversed for cooling.</li>
+            <li><code>cold_factor = ((15 − clamp(outside, −5, 15)) / 20)² × 1.5</code>; <code>dynamic_min = base_min + cold_factor × (cold_limit − base_min)</code>.</li>
+            <li><code>effective_error_range = max_error × (1 − 0.5 × min(cold_factor, 1))</code> — the error range shrinks as it gets colder, so full output is reached at a smaller room error.</li>
+            <li><code>x = min(max(error, 0) / effective_error_range, 1)</code>; linear: <code>error_factor = x</code>; smoothstep: <code>x²(3 − 2x)</code>.</li>
+            <li><code>target_delta = dynamic_min + error_factor × smart_boost × (max_delta − dynamic_min)</code> (boost = 1.0 for cooling).</li>
+            <li>Heating with <code>error &lt; 0</code>: base ΔT instead. Defrost ramp overrides both. Cooling: <code>flow = return − target_delta</code>.</li>
+            <li>Heating: round to 0.1 °C, step limit vs. feed, clamp to min/max heating flow. Cooling: step limit vs. feed, then floor at min cooling flow (no rounding).</li>
+        </ol>
+        <p>Not modelled: multi-zone aggregation (max of heating / min of cooling across zones), ODIN takeover, DHW / lockout hands-off gating, oil-return floor, and the two-zone <code>other_zone_carries_run</code> step-limit exemption. The implied output column is derived from the final flow and the flow rate; AA itself does not compute power.</p>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const systemTypeSelect = document.getElementById('systemType');
-            const returnTempInput = document.getElementById('returnTemp');
-            const targetTempInput = document.getElementById('targetTemp');
-            const currentTempInput = document.getElementById('currentTemp');
-            const outsideTempInput = document.getElementById('outsideTemp');
-            const biasInput = document.getElementById('bias');
-            const flowRateInput = document.getElementById('flowRate');
-            const coldFactorDisplay = document.getElementById('coldFactorBase');
-            const maxDeltaInput = document.getElementById('maxDeltaT');
-            const maxErrorInput = document.getElementById('maxError');
-            const resultsBody = document.getElementById('resultsBody');
+            const $ = id => document.getElementById(id);
+            const systemTypeSelect = $('systemType');
+            const modeSelect = $('mode');
+            const targetTempInput = $('targetTemp');
+            const currentTempInput = $('currentTemp');
+            const returnTempInput = $('returnTemp');
+            const outsideTempInput = $('outsideTemp');
+            const biasInput = $('bias');
+            const feedTempInput = $('feedTemp');
+            const flowRateInput = $('flowRate');
+            const minHeatInput = $('minHeat');
+            const maxHeatInput = $('maxHeat');
+            const minCoolInput = $('minCool');
+            const guardEnabledInput = $('guardEnabled');
+            const postDhwInput = $('postDhw');
+            const smartBoostEnabledInput = $('smartBoostEnabled');
+            const stuckMinutesInput = $('stuckMinutes');
+            const capacityLimitInput = $('capacityLimit');
+            const defrostEnabledInput = $('defrostEnabled');
+            const minutesSinceDefrostInput = $('minutesSinceDefrost');
+            const profileInfo = $('profileInfo');
+            const derivedInfo = $('derivedInfo');
+            const summary = $('summary');
+            const resultsBody = $('resultsBody');
 
-            const profiles = {
-                'UFH (Gentle / Smoothstep)':        { min_delta_base: 2.0, min_delta_cold: 4.0, maxDelta: 6.5, maxError: 2.0 },
-                'UFH * (Responsive / Linear)':      { min_delta_base: 2.0, min_delta_cold: 4.0, maxDelta: 6.5, maxError: 2.0 },
-                'Hybrid (Gentle / Smoothstep)':     { min_delta_base: 3.0, min_delta_cold: 5.0, maxDelta: 8.0, maxError: 2.0 },
-                'Hybrid * (Responsive / Linear)':   { min_delta_base: 3.0, min_delta_cold: 5.0, maxDelta: 8.0, maxError: 2.0 },
-                'Radiators (Gentle / Smoothstep)':  { min_delta_base: 4.0, min_delta_cold: 6.0, maxDelta: 10.0, maxError: 1.5 },
-                'Radiators * (Responsive / Linear)':{ min_delta_base: 4.0, min_delta_cold: 6.0, maxDelta: 10.0, maxError: 1.5 }
-            };
-            
-            const MILD_WEATHER_TEMP = 15.0;
-            const COLD_WEATHER_TEMP = -5.0;
+            // get_heating_profile_(): indices 0-1 UFH, 2-3 hybrid, 4-5 radiators.
+            // Boost timing per calculate_smart_boost().
+            const profiles = [
+                { base: 2.0, coldLimit: 4.0, maxDelta: 6.5,  maxError: 2.0, defrostMemoryMin: 35, boost: { wait: 60, step: 30, cap: 1.5, size: 0.15 } },
+                { base: 2.0, coldLimit: 4.0, maxDelta: 6.5,  maxError: 2.0, defrostMemoryMin: 35, boost: { wait: 60, step: 30, cap: 1.5, size: 0.15 } },
+                { base: 3.0, coldLimit: 5.0, maxDelta: 8.0,  maxError: 2.0, defrostMemoryMin: 25, boost: { wait: 45, step: 20, cap: 2.0, size: 0.15 } },
+                { base: 3.0, coldLimit: 5.0, maxDelta: 8.0,  maxError: 2.0, defrostMemoryMin: 25, boost: { wait: 45, step: 20, cap: 2.0, size: 0.15 } },
+                { base: 4.0, coldLimit: 6.0, maxDelta: 10.0, maxError: 1.5, defrostMemoryMin: 15, boost: { wait: 20, step: 10, cap: 2.5, size: 0.20 } },
+                { base: 4.0, coldLimit: 6.0, maxDelta: 10.0, maxError: 1.5, defrostMemoryMin: 15, boost: { wait: 20, step: 10, cap: 2.5, size: 0.20 } }
+            ];
 
-            function setProfileDefaults() {
-                const selectedProfile = profiles[systemTypeSelect.value];
-                maxDeltaInput.value = selectedProfile.maxDelta;
-                maxErrorInput.value = selectedProfile.maxError;
-                updateTable();
+            const MILD = 15.0, COLD = -5.0;
+            const roundNearest = v => Math.round(v * 10) / 10;
+            const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+            const num = el => parseFloat(el.value);
+
+            function coldFactor(outside) {
+                const raw = (MILD - clamp(outside, COLD, MILD)) / (MILD - COLD);
+                return raw * raw * 1.5;
+            }
+
+            function smartBoost(profile, error, enabled, stuckMin, capacityLimit) {
+                if (!enabled || error <= 0.1 || capacityLimit < 100) return 1.0;
+                if (stuckMin <= profile.boost.wait) return 1.0;
+                const steps = Math.floor((stuckMin - profile.boost.wait) / profile.boost.step);
+                return Math.min(1.0 + (steps + 1) * profile.boost.size, profile.boost.cap);
+            }
+
+            function computeRow(inputs, error) {
+                const { profile, isCooling, isLinear } = inputs;
+                const errorPositive = Math.max(error, 0.0);
+                const dynamicMin = profile.base + inputs.coldFactor * (profile.coldLimit - profile.base);
+                const effectiveRange = profile.maxError * (1.0 - 0.5 * Math.min(inputs.coldFactor, 1.0));
+                const x = Math.min(errorPositive / effectiveRange, 1.0);
+                const errorFactor = isLinear ? x : x * x * (3.0 - 2.0 * x);
+                const boost = isCooling ? 1.0
+                    : smartBoost(profile, error, inputs.smartBoostEnabled, inputs.stuckMin, inputs.capacityLimit);
+                let targetDelta = dynamicMin + errorFactor * boost * (profile.maxDelta - dynamicMin);
+
+                if (!isCooling && inputs.defrostRampActive) {
+                    const ratio = clamp(inputs.minutesSinceDefrost / profile.defrostMemoryMin, 0.0, 1.0);
+                    targetDelta = profile.base + Math.max(targetDelta - profile.base, 0.0) * ratio;
+                } else if (!isCooling && error < 0.0) {
+                    targetDelta = profile.base;   // setpoint reached
+                }
+
+                const rawFlow = isCooling ? inputs.returnTemp - targetDelta
+                                          : inputs.returnTemp + targetDelta;
+                let finalFlow;
+                if (!isCooling) {
+                    finalFlow = roundNearest(rawFlow);
+                    if (inputs.guardEnabled && (inputs.feedTemp - finalFlow) >= 1.0)
+                        finalFlow = inputs.feedTemp - 1.0;
+                    if (!inputs.postDhw) {
+                        const effMin = inputs.minHeat > inputs.maxHeat ? inputs.maxHeat : inputs.minHeat;
+                        finalFlow = clamp(finalFlow, effMin, inputs.maxHeat);
+                    }
+                    if (inputs.postDhw && inputs.guardEnabled && Math.abs(inputs.feedTemp - finalFlow) >= 1.0)
+                        finalFlow = roundNearest(inputs.feedTemp - 0.5);
+                } else {
+                    finalFlow = rawFlow;   // cooling is not rounded
+                    if (inputs.guardEnabled && (finalFlow - inputs.feedTemp) >= 1.0)
+                        finalFlow = inputs.feedTemp + 1.0;
+                    finalFlow = Math.max(finalFlow, inputs.minCool);
+                }
+                const deliveredDelta = isCooling ? inputs.returnTemp - finalFlow
+                                                 : finalFlow - inputs.returnTemp;
+                const powerKw = Math.max(0.0, deliveredDelta) * (inputs.flowRate / 60.0) * 4.186;
+                return { dynamicMin, effectiveRange, errorFactor, boost, targetDelta, rawFlow, finalFlow, powerKw };
             }
 
             function updateTable() {
-                const systemValue = systemTypeSelect.value;
-                const returnTemp = parseFloat(returnTempInput.value);
-                const targetTemp = parseFloat(targetTempInput.value);
-                const currentTemp = parseFloat(currentTempInput.value);
-                const outsideTemp = parseFloat(outsideTempInput.value);
-                const bias = parseFloat(biasInput.value);
-                const flowRate = parseFloat(flowRateInput.value);
-                
-                const selectedProfile = profiles[systemValue];
-                const maxDeltaT = parseFloat(maxDeltaInput.value);
-                const maxError = parseFloat(maxErrorInput.value);
-                
-                const effectiveTarget = targetTemp + bias;
-                const actualError = effectiveTarget - currentTemp;
-                const closestError = (Math.round(actualError * 10) / 10.0).toFixed(1);
+                const profileIndex = parseInt(systemTypeSelect.value, 10);
+                const profile = profiles[profileIndex];
+                const isCooling = modeSelect.value === 'cooling';
+                const isLinear = profileIndex % 2 !== 0;
 
-                const clamped_outside_temp = Math.max(COLD_WEATHER_TEMP, Math.min(outsideTemp, MILD_WEATHER_TEMP));
-                const linear_cold_factor = (MILD_WEATHER_TEMP - clamped_outside_temp) / (MILD_WEATHER_TEMP - COLD_WEATHER_TEMP);
-                const cold_factor = linear_cold_factor * linear_cold_factor * 1.5;
-                
-                coldFactorDisplay.value = cold_factor.toFixed(2) + " (Based on " + outsideTemp + "°C)";
+                minHeatInput.disabled = isCooling;
+                maxHeatInput.disabled = isCooling;
+                minCoolInput.disabled = !isCooling;
+                smartBoostEnabledInput.disabled = isCooling;
+                stuckMinutesInput.disabled = isCooling || !smartBoostEnabledInput.checked;
+                capacityLimitInput.disabled = isCooling || !smartBoostEnabledInput.checked;
+                defrostEnabledInput.disabled = isCooling;
+                minutesSinceDefrostInput.disabled = isCooling || !defrostEnabledInput.checked;
+
+                const inputs = {
+                    profile, isCooling, isLinear,
+                    targetTemp: num(targetTempInput),
+                    currentTemp: num(currentTempInput),
+                    returnTemp: num(returnTempInput),
+                    outsideTemp: num(outsideTempInput),
+                    bias: num(biasInput),
+                    feedTemp: num(feedTempInput),
+                    flowRate: num(flowRateInput),
+                    minHeat: num(minHeatInput),
+                    maxHeat: num(maxHeatInput),
+                    minCool: num(minCoolInput),
+                    guardEnabled: guardEnabledInput.checked,
+                    postDhw: postDhwInput.checked,
+                    smartBoostEnabled: smartBoostEnabledInput.checked,
+                    stuckMin: num(stuckMinutesInput),
+                    capacityLimit: num(capacityLimitInput),
+                    minutesSinceDefrost: num(minutesSinceDefrostInput)
+                };
+                inputs.coldFactor = coldFactor(inputs.outsideTemp);
+                inputs.defrostRampActive = !isCooling && defrostEnabledInput.checked
+                    && Number.isFinite(inputs.minutesSinceDefrost)
+                    && inputs.minutesSinceDefrost < profile.defrostMemoryMin
+                    && inputs.outsideTemp >= -2.0 && inputs.outsideTemp <= 3.0;
+
+                const required = [inputs.targetTemp, inputs.currentTemp, inputs.returnTemp, inputs.outsideTemp,
+                    inputs.bias, inputs.feedTemp, inputs.flowRate, inputs.minHeat, inputs.maxHeat, inputs.minCool];
+                if (required.some(Number.isNaN)) {
+                    profileInfo.textContent = '';
+                    derivedInfo.textContent = '';
+                    summary.textContent = 'Enter valid numbers for all inputs.';
+                    resultsBody.innerHTML = '';
+                    return;
+                }
+
+                profileInfo.textContent =
+                    `base_min_delta_t: ${profile.base.toFixed(1)} °C\n` +
+                    `min_delta_cold_limit: ${profile.coldLimit.toFixed(1)} °C\n` +
+                    `max_delta_t: ${profile.maxDelta.toFixed(1)} °C\n` +
+                    `max_error_range: ${profile.maxError.toFixed(1)} °C\n` +
+                    `curve: ${isLinear ? 'linear (responsive)' : 'smoothstep (gentle)'}\n` +
+                    `defrost memory: ${profile.defrostMemoryMin} min\n` +
+                    `smart boost: wait ${profile.boost.wait} min, step ${profile.boost.step} min, +${profile.boost.size} per step, cap ${profile.boost.cap.toFixed(1)}x`;
+                derivedInfo.textContent =
+                    `cold_factor: ${inputs.coldFactor.toFixed(2)} (based on ${inputs.outsideTemp.toFixed(1)} °C)\n` +
+                    `dynamic_min_delta_t: ${(profile.base + inputs.coldFactor * (profile.coldLimit - profile.base)).toFixed(2)} °C\n` +
+                    `effective_error_range: ${(profile.maxError * (1.0 - 0.5 * Math.min(inputs.coldFactor, 1.0))).toFixed(2)} °C`;
+
+                const effectiveTarget = inputs.targetTemp + inputs.bias;
+                const actualError = isCooling ? inputs.currentTemp - effectiveTarget
+                                              : effectiveTarget - inputs.currentTemp;
+                const closestError = (Math.round(actualError * 10) / 10.0).toFixed(1);
+                const actualRow = computeRow(inputs, actualError);
+                summary.textContent =
+                    `Effective target: ${effectiveTarget.toFixed(1)} °C (bias ${inputs.bias >= 0 ? '+' : ''}${inputs.bias.toFixed(1)} °C) · ` +
+                    `Actual error: ${actualError.toFixed(1)} °C · ` +
+                    `Final flow for current inputs: ${actualRow.finalFlow.toFixed(1)} °C` +
+                    (inputs.defrostRampActive ? ' · defrost ramp active' : '');
 
                 resultsBody.innerHTML = '';
-
                 for (let i = -1; i <= 30; i++) {
                     const error = i / 10.0;
-                    const roomTemp = effectiveTarget - error;
-                    const error_positive = Math.max(error, 0.0);
-
-                    const dynamic_min_delta = selectedProfile.min_delta_base + (cold_factor * (selectedProfile.min_delta_cold - selectedProfile.min_delta_base));
-
-                    const error_normalized = error_positive / maxError;
-                    const error_clamped_normalized = Math.min(error_normalized, 1.0);
-                    
-                    let error_factor;
-                    if (systemValue.includes('*')) {
-                        error_factor = error_clamped_normalized;
-                    } else {
-                        const x = error_clamped_normalized;
-                        error_factor = x * x * (3.0 - 2.0 * x);
-                    }
-                    
-                    const target_delta_t = (error < 0) ? selectedProfile.min_delta_base : (dynamic_min_delta + (error_factor * (maxDeltaT - dynamic_min_delta)));
-                    
-                    const calculated_flow = returnTemp + target_delta_t;
-                    const final_flow = Math.round(calculated_flow * 10) / 10.0;
-
-                    const powerKw = ((flowRate/60.0) * target_delta_t * 4.186).toFixed(2);
-
+                    const roomTemp = isCooling ? effectiveTarget + error : effectiveTarget - error;
+                    const r = computeRow(inputs, error);
                     const row = document.createElement('tr');
-                    const errorStr = error.toFixed(1);
-                    
-                    if (errorStr === closestError) {
-                        row.classList.add('highlight');
-                    }
-
-                    let dynMinStyle = "";
-                    if (dynamic_min_delta > (selectedProfile.min_delta_base + 0.01)) {
-                         dynMinStyle = "color: #2e7d32; font-weight: bold;";
-                    }
-                    
-                    row.innerHTML = `
-                        <td>${errorStr}°C</td>
-                        <td>${roomTemp.toFixed(1)}°C</td>
-                        <td style="${dynMinStyle}">${dynamic_min_delta.toFixed(2)}°C</td>
-                        <td>${error_factor.toFixed(2)}</td>
-                        <td>${target_delta_t.toFixed(2)}°C</td>
-                        <td>${final_flow.toFixed(1)}°C</td>
-                        <td><b>${powerKw} kW</b></td>
-                    `;
+                    if (error.toFixed(1) === closestError) row.classList.add('highlight');
+                    const dynMinStyle = r.dynamicMin > profile.base + 0.01
+                        ? 'color: #2e7d32; font-weight: bold;' : '';
+                    row.innerHTML =
+                        `<td>${error.toFixed(1)}°C</td>` +
+                        `<td>${roomTemp.toFixed(1)}°C</td>` +
+                        `<td style="${dynMinStyle}">${r.dynamicMin.toFixed(2)}°C</td>` +
+                        `<td>${r.effectiveRange.toFixed(2)}°C</td>` +
+                        `<td>${r.errorFactor.toFixed(2)}</td>` +
+                        `<td>${r.boost.toFixed(2)}</td>` +
+                        `<td>${r.targetDelta.toFixed(2)}°C</td>` +
+                        `<td>${r.rawFlow.toFixed(1)}°C</td>` +
+                        `<td><b>${r.finalFlow.toFixed(1)}°C</b></td>` +
+                        `<td><b>${r.powerKw.toFixed(2)} kW</b></td>`;
                     resultsBody.appendChild(row);
                 }
             }
 
-            systemTypeSelect.addEventListener('change', setProfileDefaults);
-            outsideTempInput.addEventListener('change', updateTable);
-            
-            const allInputs = [returnTempInput, targetTempInput, currentTempInput, biasInput, maxDeltaInput, maxErrorInput, flowRateInput];
-            allInputs.forEach(input => {
-                input.addEventListener('input', updateTable);
-            });
-
-            systemTypeSelect.dispatchEvent(new Event('change'));
+            [systemTypeSelect, modeSelect, targetTempInput, currentTempInput, returnTempInput,
+             outsideTempInput, biasInput, feedTempInput, flowRateInput, minHeatInput, maxHeatInput,
+             minCoolInput, guardEnabledInput, postDhwInput, smartBoostEnabledInput, stuckMinutesInput,
+             capacityLimitInput, defrostEnabledInput, minutesSinceDefrostInput]
+                .forEach(el => el.addEventListener('input', updateTable));
+            updateTable();
         });
     </script>
 
