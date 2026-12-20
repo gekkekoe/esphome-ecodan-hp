@@ -70,6 +70,11 @@ void OdinForwarder::publish_telemetry() {
   put_float("dhw_target", this->dhw_flow_temp_target_ ? this->dhw_flow_temp_target_->state : NAN);
   put_float("dhw_drop", this->dhw_flow_temp_drop_ ? this->dhw_flow_temp_drop_->state : NAN);
 
+  // The flow setpoint the FTC currently holds per zone
+  put_float("z1_flow_temp_target", status.Zone1FlowTemperatureSetPoint);
+  if (status.has_2zones())
+    put_float("z2_flow_temp_target", status.Zone2FlowTemperatureSetPoint);
+
   if (status.Operation != ecodan::Status::OperationMode::UNAVAILABLE)
     doc["operation_mode"] = static_cast<uint8_t>(status.Operation);
 
