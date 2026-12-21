@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Kotel temperatura povratka
   status_booster: Dodatni grelnik
   compressor_frequency: Frekvenca kompresorja
+  compressor_capacity_limit: Omejitev zmogljivosti kompresorja
+  compressor_capacity_limit_active: Omejitev zmogljivosti kompresorja aktivna
+  compressor_capacity_limit_mismatch: Omejitev zmogljivosti kompresorja odstopanje
   status_compressor: Kompresor
   controller_version_text: Različica krmilnika
   controller_firmware_text: Firmware krmilnika

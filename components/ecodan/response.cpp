@@ -195,6 +195,7 @@ namespace ecodan
             status.HeatSource = res[6];
             // Byte 5 is the limit the FTC really sends outdoors, so it also shows its own overrides.
             status.CapacityLimitActiveIndex = res[5];
+            active_capacity_limit_known_ = true;
             // 0 = normal, 1 = hp phase, 2 = heater phase
             //status.DhwStage = res[7];
             publish_state("heat_source", static_cast<float>(status.HeatSource));

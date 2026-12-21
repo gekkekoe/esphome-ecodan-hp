@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Kattilan paluulämpötila
   status_booster: Tehostinlämmitin
   compressor_frequency: Kompressorin taajuus
+  compressor_capacity_limit: Kompressorin kapasiteettimääre
+  compressor_capacity_limit_active: Kompressorin kapasiteettimääre aktiivinen
+  compressor_capacity_limit_mismatch: Kompressorin kapasiteettimääre poikkeama
   status_compressor: Kompressori
   controller_version_text: Ohjaimen versio
   controller_firmware_text: Ohjaimen laiteohjelmisto

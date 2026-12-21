@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Temperatura powrotu kotła
   status_booster: Grzałka wspomagająca
   compressor_frequency: Częstotliwość sprężarki
+  compressor_capacity_limit: Limit mocy sprężarki
+  compressor_capacity_limit_active: Limit mocy sprężarki aktywny
+  compressor_capacity_limit_mismatch: Limit mocy sprężarki rozbieżność
   status_compressor: Sprężarka
   controller_version_text: Wersja sterownika
   controller_firmware_text: Oprogramowanie sterownika

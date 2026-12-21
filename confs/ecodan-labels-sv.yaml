@@ -52,6 +52,9 @@ substitutions:
   boiler_return_temp: Panna retur temperatur
   status_booster: Booster värmare
   compressor_frequency: Kompressor frekvens
+  compressor_capacity_limit: Kompressor kapacitetsgräns
+  compressor_capacity_limit_active: Kompressor kapacitetsgräns aktiv
+  compressor_capacity_limit_mismatch: Kompressor kapacitetsgräns avvikelse
   status_compressor: Kompressor
   controller_version_text: Styrenhet version
   controller_firmware_text: Styrenhet firmware

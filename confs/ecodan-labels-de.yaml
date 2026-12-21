@@ -4,6 +4,9 @@ substitutions:
   boiler_return_temp: Kessel-Rücklauftemperatur
   booster_heater: Zusatzheizung
   compressor_frequency: Kompressor-Frequenz
+  compressor_capacity_limit: Kompressor-Kapazitätsgrenze
+  compressor_capacity_limit_active: Kompressor-Kapazitätsgrenze aktiv
+  compressor_capacity_limit_mismatch: Kompressor-Kapazitätsgrenze Abweichung
   status_compressor: Kompressor
   compressor_starts: Kompressor-Starts (kumuliert)
   computed_cop: Geschätzter COP

@@ -697,7 +697,6 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   DashboardSnapshot current_snapshot_;
   SemaphoreHandle_t snapshot_mutex_ = NULL;
   uint32_t          last_snapshot_time_{0};
-  uint32_t          last_capacity_send_{0};
   void update_snapshot_();
 
 

@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Kjele retur temperatur
   status_booster: Booster varme
   compressor_frequency: Kompressorfrekvens
+  compressor_capacity_limit: Kompressor kapasitetsgrense
+  compressor_capacity_limit_active: Kompressor kapasitetsgrense aktiv
+  compressor_capacity_limit_mismatch: Kompressor kapasitetsgrense avvik
   status_compressor: Kompressor
   controller_version_text: Kontroller versjon
   controller_firmware_text: Kontroller firmware

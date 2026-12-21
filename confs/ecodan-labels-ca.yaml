@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Temp. retorn caldera
   status_booster: Escalfador de suport
   compressor_frequency: Freqüència del compressor
+  compressor_capacity_limit: Límit de capacitat del compressor
+  compressor_capacity_limit_active: Límit de capacitat del compressor actiu
+  compressor_capacity_limit_mismatch: Límit de capacitat del compressor discrepància
   status_compressor: Compressor
   controller_version_text: Versió del controlador
   controller_firmware_text: Firmware del controlador

@@ -761,6 +761,9 @@ script:
           tag: "asgard"
           level: INFO
 
+packages:
+  capacity_limit: !include capacity-limit.yaml
+
 # Internal unless a board package flips it (confs/asgard.yaml sets "false");
 # default lives here since the Asgard stats file it came from was retired.
 substitutions:

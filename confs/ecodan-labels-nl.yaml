@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Boiler retour temp
   status_booster: Status booster heater
   compressor_frequency: Compressor frequentie
+  compressor_capacity_limit: Compressor capaciteitslimiet
+  compressor_capacity_limit_active: Compressor capaciteitslimiet actief
+  compressor_capacity_limit_mismatch: Compressor capaciteitslimiet afwijking
   status_compressor: Compressor
   controller_version_text: Controller versie
   controller_firmware_text: Controller Firmware

@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Vratná teplota kotla
   status_booster: Pomocný elektrický ohrievač
   compressor_frequency: Frekvencia kompresora
+  compressor_capacity_limit: Limit kapacity kompresora
+  compressor_capacity_limit_active: Limit kapacity kompresora aktívny
+  compressor_capacity_limit_mismatch: Limit kapacity kompresora rozdiel
   status_compressor: Kompresor
   controller_version_text: Verzia regulátora
   controller_firmware_text: Firmware regulátora

@@ -1,0 +1,41 @@
+# Experimental: undocumented FTC capacity limit; 0 stops the compressor.
+number:
+  - platform: template
+    id: compressor_capacity_limit
+    name: ${compressor_capacity_limit}
+    icon: mdi:gauge
+    unit_of_measurement: "%"
+    entity_category: config
+    mode: slider
+    min_value: 0
+    max_value: 100
+    step: 10
+    update_interval: 5s
+    lambda: |-
+      return id(ecodan_instance).get_capacity_limit();
+    set_action:
+      then:
+        - lambda: |-
+            id(ecodan_instance).set_capacity_limit(static_cast<uint8_t>(x));
+
+sensor:
+  - platform: template
+    id: compressor_capacity_limit_active
+    name: ${compressor_capacity_limit_active}
+    icon: mdi:gauge-low
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: |-
+      if (!id(ecodan_instance).active_capacity_limit_known()) return NAN;
+      return id(ecodan_instance).get_active_capacity_limit();
+
+binary_sensor:
+  - platform: template
+    id: compressor_capacity_limit_override
+    name: ${compressor_capacity_limit_mismatch}
+    entity_category: diagnostic
+    lambda: |-
+      if (!id(ecodan_instance).active_capacity_limit_known()) return false;
+      return id(ecodan_instance).get_active_capacity_limit() != id(ecodan_instance).get_capacity_limit();

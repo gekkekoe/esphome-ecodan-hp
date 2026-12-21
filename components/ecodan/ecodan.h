@@ -15,6 +15,7 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/select/select.h"
+#include "esphome/core/preferences.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -96,6 +97,8 @@ namespace ecodan
         // Caps the outdoor compressor (0 = stop, 10..90, 100 = none); the FTC keeps it until it reboots, so resend it.
         void set_capacity_limit(uint8_t percent);
         uint8_t get_capacity_limit() const { return capacity_limit_percent_; }
+        uint8_t get_active_capacity_limit() const;
+        bool active_capacity_limit_known() const { return active_capacity_limit_known_; }
         void set_svc_state_before_lockout(CONTROLLER_FLAG flag) { serverControlFlagBeforeLockout = flag; }
         void reset_svc_state_before_lockout() { serverControlFlagBeforeLockout.reset(); }
         void set_specific_heat_constant(float newConstant) { specificHeatConstantOverride = newConstant; }
@@ -150,9 +153,16 @@ namespace ecodan
         bool requestCodesEnabled = true;
         Status::REQUEST_CODE activeRequestCode = Status::REQUEST_CODE::NONE;
         uint8_t activeRequestCodeRetries = 0;
+        static constexpr uint32_t CAPACITY_LIMIT_PREF_KEY = 0x2EC0DA11;
+        void load_capacity_limit_();
+        void save_capacity_limit_();
+        void send_capacity_limit_();
+        uint8_t normalize_capacity_limit_(uint8_t percent);
+        uint8_t capacity_limit_index_(uint8_t percent);
 
         std::optional<CONTROLLER_FLAG> serverControlFlagBeforeLockout = {};
         uint8_t capacity_limit_percent_ = 100;
+        bool active_capacity_limit_known_ = false;
         std::deque<QueuedCommand> cmdQueue;
 
         std::atomic<std::chrono::steady_clock::time_point> last_proxy_activity_;

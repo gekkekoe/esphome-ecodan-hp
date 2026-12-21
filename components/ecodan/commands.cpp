@@ -200,28 +200,65 @@ namespace ecodan
         schedule_cmd(cmd);
     }
 
-    void EcodanHeatpump::set_capacity_limit(uint8_t percent)
+    uint8_t EcodanHeatpump::normalize_capacity_limit_(uint8_t percent)
     {
-        // Index: 0 = 100 %, 1..9 = 10..90 %, 10 = 0 %; only flag2 bit 0x04 is set, so no other controller flag moves.
-        uint8_t index;
-        if (percent >= 100) {
-            index = 0;
-        } else if (percent == 0) {
-            index = 10;
-        } else {
-            index = percent / 10;
-            if (index < 1) index = 1;
-            if (index > 9) index = 9;
-        }
-        capacity_limit_percent_ = index == 0 ? 100 : (index >= 10 ? 0 : index * 10);
+        if (percent == 0) return 0;
+        if (percent >= 100) return 100;
+        if (percent < 10) return 10;
+        return static_cast<uint8_t>((percent / 10) * 10);
+    }
 
+    uint8_t EcodanHeatpump::capacity_limit_index_(uint8_t percent)
+    {
+        if (percent >= 100) return 0;
+        if (percent == 0) return 10;
+        return percent / 10;
+    }
+
+    uint8_t EcodanHeatpump::get_active_capacity_limit() const
+    {
+        const uint8_t index = status.CapacityLimitActiveIndex;
+        if (index == 0) return 100;
+        if (index >= 10) return 0;
+        return static_cast<uint8_t>(index * 10);
+    }
+
+    void EcodanHeatpump::load_capacity_limit_()
+    {
+        if (global_preferences == nullptr) return;
+        auto pref = global_preferences->make_preference<uint8_t>(CAPACITY_LIMIT_PREF_KEY, true);
+        uint8_t stored = capacity_limit_percent_;
+        if (pref.load(&stored)) {
+            capacity_limit_percent_ = normalize_capacity_limit_(stored);
+        }
+    }
+
+    void EcodanHeatpump::save_capacity_limit_()
+    {
+        if (global_preferences == nullptr) return;
+        auto pref = global_preferences->make_preference<uint8_t>(CAPACITY_LIMIT_PREF_KEY, true);
+        pref.save(&capacity_limit_percent_);
+    }
+
+    void EcodanHeatpump::send_capacity_limit_()
+    {
+        const uint8_t index = capacity_limit_index_(capacity_limit_percent_);
         Message cmd{MsgType::SET_CMD, SetType::CONTROLLER_SETTING};
         cmd[1] = 0;
         cmd[2] = static_cast<uint8_t>(CONTROLLER_FLAG2::CAPACITY_LIMIT);
         cmd[13] = index;
 
-        ESP_LOGD(TAG, "capacity limit SET %u %% (index %u) queued", capacity_limit_percent_, (unsigned) index);
+        ESP_LOGD(TAG, "capacity limit SET %u %% (index %u) queued", (unsigned) capacity_limit_percent_, (unsigned) index);
         schedule_cmd(cmd);
+    }
+
+    void EcodanHeatpump::set_capacity_limit(uint8_t percent)
+    {
+        const uint8_t requested = normalize_capacity_limit_(percent);
+        const bool changed = requested != capacity_limit_percent_;
+        capacity_limit_percent_ = requested;
+        if (changed) save_capacity_limit_();
+        send_capacity_limit_();
     }
 
     bool EcodanHeatpump::schedule_cmd(Message& cmd)

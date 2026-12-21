@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Temp retour ballon
   status_booster: Statut réchauffeur élec
   compressor_frequency: Freq Compresseur
+  compressor_capacity_limit: Limite de capacité du compresseur
+  compressor_capacity_limit_active: Limite de capacité du compresseur active
+  compressor_capacity_limit_mismatch: Limite de capacité du compresseur écart
   status_compressor: Compresseur
   controller_version_text: Version Controleur
   controller_firmware_text: Firmware Controleur

@@ -51,6 +51,9 @@ substitutions:
   boiler_return_temp: Caldaia T. Ritorno
   status_booster: Riscaldatore Booster
   compressor_frequency: Freq. Compressore
+  compressor_capacity_limit: Limite di capacità del compressore
+  compressor_capacity_limit_active: Limite di capacità del compressore attiva
+  compressor_capacity_limit_mismatch: Limite di capacità del compressore discrepanza
   status_compressor: Compressore
   controller_version_text: Controller
   controller_firmware_text: Controller Firmware

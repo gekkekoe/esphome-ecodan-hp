@@ -103,13 +103,6 @@ void EcodanDashboard::loop() {
     last_snapshot_time_ = now;
     update_snapshot_();
   }
-  // The FTC keeps a limit until it reboots, so an active one is refreshed like a keep-alive.
-  if (this->ecodan_ != nullptr && this->ecodan_->get_capacity_limit() < 100 &&
-      now - last_capacity_send_ >= 60000) {
-    last_capacity_send_ = now;
-    this->ecodan_->set_capacity_limit(this->ecodan_->get_capacity_limit());
-  }
-
   // A hand-closed contact from /vt-test is a continuous heat demand: release it
   // on timeout, and immediately when the thermostat takes the zone back.
   for (int z = 0; z < 2; z++) {
@@ -400,15 +393,12 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
       if (reboot_button_ != nullptr) reboot_button_->press();
       return;
   }
-  // Compressor capacity limit: 0 = stop, 10..100 in 10 % steps; any other value floors to a step.
+  // The core owns capacity-limit normalization, persistence and keep-alive.
   if (key == "capacity_limit") {
-      if (ecodan_ == nullptr) return;
-      int pct = (int) fval;
-      if (pct <= 0) pct = 0;
-      else if (pct < 10) pct = 10;
-      else { if (pct > 100) pct = 100; pct = (pct / 10) * 10; }
-      ecodan_->set_capacity_limit((uint8_t) pct);
-      ESP_LOGI(TAG, "Compressor capacity limit set to %d %% from the dashboard", pct);
+      if (ecodan_ == nullptr || !std::isfinite(fval)) return;
+      const float pct = fval < 0.0f ? 0.0f : (fval > 100.0f ? 100.0f : fval);
+      ecodan_->set_capacity_limit(static_cast<uint8_t>(pct));
+      ESP_LOGI(TAG, "Compressor capacity limit set to %u %% from the dashboard", (unsigned) ecodan_->get_capacity_limit());
       return;
   }
 
@@ -689,8 +679,7 @@ void EcodanDashboard::update_snapshot_() {
     current_snapshot_.z2_return_temp = st.z2_return_temperature();
     current_snapshot_.mixing_tank_temp = st.has_mixing_tank() ? st.MixingTankTemperature : NAN;
     current_snapshot_.capacity_limit_requested = ecodan_->get_capacity_limit();
-    const uint8_t cap_idx = st.CapacityLimitActiveIndex;
-    current_snapshot_.capacity_limit_active = cap_idx == 0 ? 100 : (cap_idx >= 10 ? 0 : cap_idx * 10);
+    current_snapshot_.capacity_limit_active = ecodan_->active_capacity_limit_known() ? ecodan_->get_active_capacity_limit() : 100;
     current_snapshot_.capacity_limit_override =
         current_snapshot_.capacity_limit_active != current_snapshot_.capacity_limit_requested;
   }
