@@ -393,7 +393,6 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
       if (reboot_button_ != nullptr) reboot_button_->press();
       return;
   }
-  // The core owns capacity-limit normalization, persistence and keep-alive.
   if (key == "capacity_limit") {
       if (ecodan_ == nullptr || !std::isfinite(fval)) return;
       const float pct = fval < 0.0f ? 0.0f : (fval > 100.0f ? 100.0f : fval);

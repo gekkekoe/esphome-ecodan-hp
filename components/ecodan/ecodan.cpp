@@ -167,17 +167,6 @@ namespace ecodan
             received_message.reset();
         }
         
-        static uint32_t last_capacity_send_ms = 0;
-        if (heatpumpInitialized && is_connected()) {
-            const uint32_t now_ms = millis();
-            const uint32_t elapsed = now_ms - last_capacity_send_ms;
-            const bool keepalive = capacity_limit_percent_ < 100;
-            const bool mismatch = active_capacity_limit_known_ && get_active_capacity_limit() != capacity_limit_percent_;
-            if ((keepalive && elapsed >= 60000) || (mismatch && elapsed >= 5000)) {
-                last_capacity_send_ms = now_ms;
-                set_capacity_limit(capacity_limit_percent_);
-            }
-        }
 
         auto now = std::chrono::steady_clock::now();
         if (now - last_response > std::chrono::seconds(60*2))

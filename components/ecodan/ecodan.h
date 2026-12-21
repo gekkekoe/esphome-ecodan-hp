@@ -94,7 +94,7 @@ namespace ecodan
         void set_hp_mode(uint8_t mode, esphome::ecodan::Zone zone);
         void set_controller_mode(CONTROLLER_FLAG flag, bool on);
         void set_mrc_mode(Status::MRC_FLAG flag);
-        // Caps the outdoor compressor (0 = stop, 10..90, 100 = none); the FTC keeps it until it reboots, so resend it.
+        // Caps the outdoor compressor (0 = stop, 10..90, 100 = none).
         void set_capacity_limit(uint8_t percent);
         uint8_t get_capacity_limit() const { return capacity_limit_percent_; }
         uint8_t get_active_capacity_limit() const;
