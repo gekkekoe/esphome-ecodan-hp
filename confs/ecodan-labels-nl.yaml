@@ -135,6 +135,7 @@ substitutions:
   sub_cool_temp: Subcooling temperatuur
   status_short_cycle_lockout: 'Kortcyclus: Vergrendeling'
   minimum_compressor_on_time: 'Kortcyclus: Minimale looptijd compressor'
+  feed_step_limit_delta: 'Predictieve controle: Staplimiet'
   lockout_duration: 'Kortcyclus: Blokkeertijd (min)'
   lockout_strategy: 'Kortcyclus: Blokkeerstrategie'
   lockout_strategy_option_server_control: 'Server Control'

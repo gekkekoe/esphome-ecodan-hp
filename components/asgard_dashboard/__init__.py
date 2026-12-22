@@ -177,6 +177,7 @@ CONFIG_SCHEMA = cv.Schema(
 
         # Short Cycle Prevention
         cv.Optional("minimum_compressor_on_time_id"): cv.use_id(number.Number),
+        cv.Optional("num_feed_step_limit_delta_id"):   cv.use_id(number.Number),
         cv.Optional("lockout_duration_id"): cv.use_id(select.Select),
         cv.Optional("lockout_strategy_id"): cv.use_id(select.Select),
         cv.Optional("status_short_cycle_lockout_id"): cv.use_id(binary_sensor.BinarySensor),
@@ -316,6 +317,7 @@ async def to_code(config):
 
         # Short Cycle Prevention mappings
         ("minimum_compressor_on_time_id",     "set_minimum_compressor_on_time"),
+        ("num_feed_step_limit_delta_id",      "set_num_feed_step_limit_delta"),
         ("lockout_duration_id",               "set_lockout_duration"),
         ("lockout_strategy_id",               "set_lockout_strategy"),
         ("status_short_cycle_lockout_id",     "set_status_short_cycle_lockout"),

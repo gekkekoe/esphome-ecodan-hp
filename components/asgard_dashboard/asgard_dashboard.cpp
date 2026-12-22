@@ -503,6 +503,7 @@ void EcodanDashboard::dispatch_set_(const std::string &key, const std::string &s
   if (key == "temperature_feedback_z2")      { doNumber(num_temperature_feedback_z2_); return; }
   if (key == "solver_kwh_meter_feedback")        { doNumber(solver_kwh_meter_feedback_); return; }
   if (key == "minimum_compressor_on_time")   { doNumber(minimum_compressor_on_time_); return; }
+  if (key == "feed_step_limit_delta")        { doNumber(num_feed_step_limit_delta_); return; }
 
   if (key == "thermostat_hysteresis_z1")    { doNumber(num_hysteresis_z1_);    return; }
   if (key == "thermostat_hysteresis_z2")    { doNumber(num_hysteresis_z2_);    return; }
@@ -730,6 +731,7 @@ void EcodanDashboard::update_snapshot_() {
   get_n(num_hysteresis_z1_, current_snapshot_.num_hysteresis_z1);
   get_n(num_hysteresis_z2_, current_snapshot_.num_hysteresis_z2);
   get_n(minimum_compressor_on_time_, current_snapshot_.num_min_compressor_on_time);
+  get_n(num_feed_step_limit_delta_, current_snapshot_.num_feed_step_limit_delta);
 
   // cooling settings
   get_n(num_cooling_smart_start_z1_, current_snapshot_.num_cooling_smart_start_z1);
@@ -1004,6 +1006,8 @@ void EcodanDashboard::handle_state_(AsyncWebServerRequest *request) {
   p_lim("hysteresis_z2_lim",           snap.num_hysteresis_z2);
   p_n("min_compressor_on_time",        snap.num_min_compressor_on_time.val);
   p_lim("min_compressor_on_time_lim",  snap.num_min_compressor_on_time);
+  p_n("feed_step_limit_delta",         snap.num_feed_step_limit_delta.val);
+  p_lim("feed_step_limit_delta_lim",   snap.num_feed_step_limit_delta);
   if (!flush()) { httpd_resp_send_chunk(req, nullptr, 0); return; }
 
   p_n("z1_current_temp", snap.virt_z1.curr);  p_n("z1_setpoint", snap.virt_z1.tar);

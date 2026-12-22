@@ -134,6 +134,7 @@ substitutions:
   fan_speed: Vifte hastighet
   status_short_cycle_lockout: 'Kort syklus: Låst'
   minimum_compressor_on_time: 'Kort syklus: Minimum driftstid'
+  feed_step_limit_delta: 'Prediktiv styring: Stegbegrensning'
   lockout_duration: 'Kort syklus: Lås varighet (min)'
   lockout_strategy: 'Kort syklus: Låsestrategi'
   lockout_strategy_option_server_control: 'Serverkontroll'

@@ -1302,12 +1302,20 @@ header {
       <div class="sub-card" id="sub-predictive" style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 15px; background: var(--bg2);">
         <div class="sub-label sub-label-toggle" style="margin-top: 0; border: none; padding-bottom: 5px;" onclick="toggleSubCard('sub-predictive')">Predictive Control <span class="collapse-icon">▼</span></div>
         <div class="sub-card-body">
-          <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
-            <span class="ctrl-label param-label">Enable<span class="tip-icon">?</span><span class="tip-box">Keeps the flow-temp target within ~1°C of the actual feed temperature on every reading (below it in heating, above it in cooling) so a drifting feed can't cross the compressor's cut-off and halt it — preventing short cycles.</span></span>
+          <div class="ctrl-row">
+            <span class="ctrl-label param-label">Enable<span class="tip-icon">?</span><span class="tip-box">Keeps the flow-temp target within the configured step limit of the actual feed temperature on every reading (below it in heating, above it in cooling) so a drifting feed can't cross the compressor's cut-off and halt it — preventing short cycles.</span></span>
             <label class="toggle-wrap">
               <input type="checkbox" id="sw-psc" onchange="sendSwitch('predictive_short_cycle_control_enabled', this.checked)">
               <span class="toggle-slider"></span>
             </label>
+          </div>
+          <div class="ctrl-row" style="border-bottom: none; padding-bottom: 0;">
+            <span class="ctrl-label param-label">Step Limit (K)<span class="tip-icon">?</span><span class="tip-box">How far the flow setpoint may sit from the measured feed before Predictive Control pulls it back to this distance. Bigger allows larger steps but intervenes less often; smaller guards the compressor more tightly. Applies immediately.</span></span>
+            <div class="stepper">
+              <button class="step-btn" onclick="stepSend('step-delta', -0.5)">−</button>
+              <div class="step-val" id="step-delta-val">—</div>
+              <button class="step-btn" onclick="stepSend('step-delta', +0.5)">+</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1887,6 +1895,7 @@ const CONTROLS = [
   { type:'switch', key:'defrost_risk_handling_enabled', el:'sw-dm' },
   { type:'switch', key:'smart_boost_enabled', el:'sw-sb' },
   { type:'switch', key:'predictive_short_cycle_control_enabled', el:'sw-psc' },
+  { type:'number', pkey:'step-delta', key:'feed_step_limit_delta', el:'step-delta-val', min:1, max:2, step:0.5 },
   { type:'switch', key:'ow_enable', el:'sw-ow' },
   { type:'select', key:'heating_system_type', el:'sel-hst' },
   { type:'select', key:'room_temp_source_z1', el:'sel-z1src' },
@@ -1964,11 +1973,13 @@ const CONTROLS = [
 const pending = {};
 const LIMITS = {};
 const STEP_EL = {};
+const KEY_BY_PKEY = {};
 CONTROLS.forEach(c => {
   if (c.type === 'number') {
     pending[c.pkey] = null;
     LIMITS[c.pkey] = { min: c.min, max: c.max, step: c.step };
     STEP_EL[c.pkey] = c.el;
+    KEY_BY_PKEY[c.pkey] = c.key;
   } else if (c.type === 'hyst') {
     pending[c.pkey] = null;
   }
@@ -3288,6 +3299,7 @@ function render(d) {
   seedPending('cool-min-z2', d.minimum_cooling_flow_z2);
 
   seedPending('min-on-time', d.min_compressor_on_time);
+  seedPending('step-delta', d.feed_step_limit_delta);
 
   seedPending('oil-freq', d.oil_return_low_freq);
   seedPending('oil-hours', d.oil_return_low_hours);
@@ -3418,6 +3430,31 @@ function step(key, delta) {
   const decimals = stepSize < 0.01 ? 4 : stepSize < 0.1 ? 3 : stepSize < 1 ? 2 : 1;
   pending[key] = +newVal.toFixed(decimals);
   refreshStepVal(key);
+}
+
+// Immediate-send stepper: one press, one write, no pending/Apply round-trip.
+// For settings with only a few legal values there is nothing worth holding
+// back; the step-limit delta is the only one. Bases on the last sent value
+// so a poll refreshing pending mid-flight cannot double-step.
+async function stepSend(key, delta) {
+  const lim = LIMITS[key];
+  if (!lim) return;
+  const base = serverState[key] ?? pending[key];
+  if (base == null) return;
+  const stepSize = lim.step || 0.5;
+  let newVal = Math.round((base + delta) / stepSize) * stepSize;
+  newVal = Math.max(lim.min, Math.min(lim.max, newVal));
+  const decimals = stepSize < 0.01 ? 4 : stepSize < 0.1 ? 3 : stepSize < 1 ? 2 : 1;
+  newVal = +newVal.toFixed(decimals);
+  if (newVal === base) return;  // already at the limit
+  lastEdit[key] = Date.now();
+  try {
+    await apiPost({ key: KEY_BY_PKEY[key], value: newVal });
+    pending[key] = newVal;
+    serverState[key] = newVal;
+    refreshStepVal(key);
+    showToast('✓ ' + KEY_BY_PKEY[key]);
+  } catch(e) { showToast('✗ ' + e.message, true); }
 }
 
 function hystInput(zone) {

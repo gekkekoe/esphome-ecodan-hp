@@ -132,6 +132,7 @@ asgard_dashboard:
 
   # short cycle prevention
   minimum_compressor_on_time_id: minimum_compressor_on_time
+  num_feed_step_limit_delta_id: feed_step_limit_delta
   lockout_duration_id: lockout_duration
   lockout_strategy_id: lockout_strategy
   status_short_cycle_lockout_id: status_short_cycle_lockout

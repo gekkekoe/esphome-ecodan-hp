@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include "optimizer_state.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -64,8 +66,14 @@ namespace esphome
         return status.has_cooling() && status.is_auto_adaptive_cooling(ecodan_zone);
       }
 
-      const float MAX_FEED_STEP_CHANGE = 1.0f;
-      const float MAX_FEED_STEP_ADJUSTMENT = 1.0f;
+      // The step-limit delta: how far a setpoint may sit from the measured feed
+      // before the guard pulls it back. Configured 1.0-2.0 in 0.5 step
+      float feed_step_delta_() const {
+        const auto *n = state_.feed_step_limit_delta;
+        if (n == nullptr || std::isnan(n->state)) return 1.0f;
+        float v = std::clamp(n->state, 1.0f, 2.0f);
+        return std::round(v * 2.0f) / 2.0f;
+      }
 
       uint32_t compressor_start_time_ = 0;
       uint32_t last_defrost_time_     = 0;

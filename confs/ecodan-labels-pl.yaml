@@ -134,6 +134,7 @@ substitutions:
   fan_speed: Prędkość wentylatora
   status_short_cycle_lockout: 'Krótki cykl: Zablokowane'
   minimum_compressor_on_time: 'Krótki cykl: Minimalny czas pracy'
+  feed_step_limit_delta: 'Sterowanie predykcyjne: Limit skoku'
   lockout_duration: 'Krótki cykl: Czas blokady (min)'
   lockout_strategy: 'Krótki cykl: Strategia blokady'
   lockout_strategy_option_server_control: 'Sterowanie serwerem'

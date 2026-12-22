@@ -136,6 +136,7 @@ substitutions:
   # short cycle translations
   status_short_cycle_lockout: 'Kratki cikli: Zaklep'
   minimum_compressor_on_time: 'Kratki cikli: Najkrajši čas delovanja'
+  feed_step_limit_delta: 'Napovedovalno krmiljenje: Meja koraka'
   lockout_duration: 'Kratki cikli: Trajanje zaklepa (min)'
   lockout_strategy: 'Kratki cikli: Strategija zaklepa'
   lockout_strategy_option_server_control: 'Strežniško krmiljenje'

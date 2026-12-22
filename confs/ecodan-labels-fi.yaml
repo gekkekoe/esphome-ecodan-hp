@@ -135,6 +135,7 @@ substitutions:
   fan_speed: Puhaltimen nopeus
   status_short_cycle_lockout: 'Lyhytsykli: Lukitus'
   minimum_compressor_on_time: 'Lyhytsykli: Vähimmäiskäyntiaika'
+  feed_step_limit_delta: 'Ennakoiva ohjaus: Askelraja'
   lockout_duration: 'Lyhytsykli: Lukitusaika (min)'
   lockout_strategy: 'Lyhytsykli: Lukitusstrategia'
   lockout_strategy_option_server_control: 'Palvelinohjaus'

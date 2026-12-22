@@ -161,6 +161,7 @@ struct DashboardSnapshot {
   NumData num_hysteresis_z1;
   NumData num_hysteresis_z2;
   NumData num_min_compressor_on_time;
+  NumData num_feed_step_limit_delta;
 
   // Cooling settings
   NumData num_cooling_smart_start_z1;
@@ -372,6 +373,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void set_bin_oil_return_active(binary_sensor::BinarySensor *b) { bin_oil_return_active_ = b; }
   void set_sensor_oil_return_low_speed_hours(sensor::Sensor *s)  { sensor_oil_return_low_speed_hours_ = s; }
   void set_minimum_compressor_on_time(number::Number *n)      { minimum_compressor_on_time_ = n; }
+  void set_num_feed_step_limit_delta(number::Number *n)       { num_feed_step_limit_delta_ = n; }
 
   // Cooling settings (numbers)
   void set_num_cooling_smart_start_z1(number::Number *n)      { num_cooling_smart_start_z1_ = n; }
@@ -537,6 +539,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   number::Number *num_temperature_feedback_z1_{nullptr};
   number::Number *num_temperature_feedback_z2_{nullptr};
   number::Number *minimum_compressor_on_time_{nullptr};
+  number::Number *num_feed_step_limit_delta_{nullptr};
 
   // Climate
   climate::Climate *dhw_climate_{nullptr};

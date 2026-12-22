@@ -135,6 +135,7 @@ substitutions:
   sub_cool_temp: Temperatura de subenfriamiento
   status_short_cycle_lockout: 'Ciclo corto: Bloqueo'
   minimum_compressor_on_time: 'Ciclo corto: Tiempo mínimo de compresor'
+  feed_step_limit_delta: 'Control predictivo: Límite de paso'
   lockout_duration: 'Ciclo corto: Duración del bloqueo (min)'
   lockout_strategy: 'Ciclo corto: Estrategia de bloqueo'
   lockout_strategy_option_server_control: 'Control del servidor'

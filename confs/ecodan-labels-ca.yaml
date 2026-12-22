@@ -136,6 +136,7 @@ substitutions:
   # short cycle translations
   status_short_cycle_lockout: "Cicle curt: bloqueig"
   minimum_compressor_on_time: "Cicle curt: temps mínim en marxa"
+  feed_step_limit_delta: "Control predictiu: Límits de pas"
   lockout_duration: "Cicle curt: durada del bloqueig (min)"
   lockout_strategy: "Cicle curt: estratègia de bloqueig"
   lockout_strategy_option_server_control: Control per servidor

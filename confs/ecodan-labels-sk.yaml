@@ -136,6 +136,7 @@ substitutions:
   # short cycle translations
   status_short_cycle_lockout: 'Blokovanie krátkeho cyklu'
   minimum_compressor_on_time: 'Minimálny čas zapnutia kompresora'
+  feed_step_limit_delta: 'Prediktívne riadenie: Limit kroku'
   lockout_duration: 'Dĺžka blokovania (min)'
   lockout_strategy: 'Stratégia blokovania cyklu'
   lockout_strategy_option_server_control: 'Ovládanie serverom'

@@ -134,6 +134,7 @@ substitutions:
   z2_room_temp_target: Zone 2 Raum-Sollwert
   status_short_cycle_lockout: 'Kurzzyklus: Sperre'
   minimum_compressor_on_time: 'Kurzzyklus: Minimale Laufzeit'
+  feed_step_limit_delta: 'Predictive-Steuerung: Schrittlimit'
   lockout_duration: 'Kurzzyklus: Sperrdauer (min)'
   lockout_strategy: 'Kurzzyklus: Sperrstrategie'
   lockout_strategy_option_server_control: 'Serversteuerung'

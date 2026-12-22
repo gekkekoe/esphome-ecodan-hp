@@ -90,6 +90,7 @@ namespace esphome
         esphome::number::Number *minimum_cooling_flow_temp_z2;
         esphome::number::Number *cooling_smart_start_temp;
         esphome::number::Number *minimum_compressor_on_time;
+        esphome::number::Number *feed_step_limit_delta;
 
         esphome::select::Select *heating_system_type;
         esphome::select::Select *temperature_feedback_source_z1;

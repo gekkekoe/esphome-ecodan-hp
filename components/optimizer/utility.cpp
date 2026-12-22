@@ -313,8 +313,8 @@ namespace esphome
             const float feed = this->step_limit_feed(other);
             if (std::isnan(want) || std::isnan(feed)) return false;   // never give up the limit on missing data
 
-            return is_cooling_mode ? (feed - want >= MAX_FEED_STEP_CHANGE)
-                                   : (want - feed >= MAX_FEED_STEP_CHANGE);
+            return is_cooling_mode ? (feed - want >= this->feed_step_delta_())
+                                   : (want - feed >= this->feed_step_delta_());
         }
 
         float Optimizer::enforce_step_limit(const ecodan::Status &status, OptimizerZone zone, float calculated_flow, bool is_cooling_mode)
@@ -335,13 +335,14 @@ namespace esphome
                 return calculated_flow;
             }
 
-            // The boundary counts: a setpoint exactly 1.0 °C below the measured feed is
-            // already a stop risk, and both readings sit on the 0.1 °C grid.
-            if (is_cooling_mode) 
+            // The boundary counts: a setpoint exactly one delta below the measured feed
+            // is already a stop risk, and both readings sit on the 0.1 °C grid.
+            const float delta = this->feed_step_delta_();
+            if (is_cooling_mode)
             {
-                if ((calculated_flow - actual_flow_temp) >= MAX_FEED_STEP_CHANGE)
+                if ((calculated_flow - actual_flow_temp) >= delta)
                 {
-                    float adjusted_target = actual_flow_temp + MAX_FEED_STEP_ADJUSTMENT;
+                    float adjusted_target = actual_flow_temp + delta;
                     
                     ESP_LOGW(OPTIMIZER_TAG, "Cooling flow adjust: %.2f°C to prevent compressor stop! (setpoint: %.2f°C is %.2f°C above actual feed temp)",
                             adjusted_target, calculated_flow, (calculated_flow - actual_flow_temp));
@@ -349,11 +350,11 @@ namespace esphome
                     return adjusted_target;
                 }
             }
-            else 
+            else
             {
-                if ((actual_flow_temp - calculated_flow) >= MAX_FEED_STEP_CHANGE)
+                if ((actual_flow_temp - calculated_flow) >= delta)
                 {
-                    float adjusted_target = actual_flow_temp - MAX_FEED_STEP_ADJUSTMENT;
+                    float adjusted_target = actual_flow_temp - delta;
                     
                     ESP_LOGW(OPTIMIZER_TAG, "Heating/DHW flow adjust: %.2f°C to prevent compressor stop! (setpoint: %.2f°C is %.2f°C below actual feed temp)",
                             adjusted_target, calculated_flow, (actual_flow_temp - calculated_flow));
@@ -371,7 +372,7 @@ namespace esphome
             if (!this->predictive_cycle_enabled() || !this->is_post_dhw_window(status)) return target;
 
             const float step_feed = this->step_limit_feed(zone);
-            if (std::isnan(step_feed) || std::fabs(step_feed - target) < MAX_FEED_STEP_CHANGE) return target;
+            if (std::isnan(step_feed) || std::fabs(step_feed - target) < this->feed_step_delta_()) return target;
 
             const float trailed = this->round_nearest(step_feed - 0.5f);
             ESP_LOGI(OPTIMIZER_TAG, "Z%d Post-DHW: trailing flow %.2f°C instead of target %.2f°C",
