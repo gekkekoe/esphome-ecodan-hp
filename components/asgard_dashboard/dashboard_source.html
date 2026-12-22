@@ -1908,7 +1908,7 @@ const CONTROLS = [
   { type:'number', pkey:'oil-dur',   key:'oil_return_duration_min', el:'oil-dur-val',   min:2,  max:20, step:1 },
   { type:'number', pkey:'oil-delta', key:'oil_return_flow_delta_k', el:'oil-delta-val', min:1,  max:15, step:0.5 },
   // ── Compressor capacity limit ──
-  { type:'number', pkey:'cap-limit', key:'capacity_limit', el:'cap-limit-val', min:10, max:100, step:10 },
+  { type:'number', pkey:'cap-limit', key:'capacity_limit', el:'cap-limit-val', min:0, max:100, step:10 },
 
   // ── Energy ──
   { type:'number', pkey:'energy-fb', key:'solver_kwh_meter_feedback', el:'energy-fb-val', min:0, max:9999, step:0.1 },
@@ -3608,41 +3608,34 @@ async function sendOil(btn) {
   btn.classList.remove('sending');
 }
 
-const capArmed = {};
-
 async function sendCapacityNow(pct) {
   try {
     await apiPost({ key: 'capacity_limit', value: pct });
-    pending['cap-limit'] = Math.max(10, pct);
+    pending['cap-limit'] = pct;
     serverState['cap-limit'] = pct;
     refreshStepVal('cap-limit');
     showToast('✓ Compressor limit ' + pct + ' %');
   } catch(e) { showToast('✗ ' + e.message, true); }
 }
 
+// The stepper reaches 0 like any other value, so the Apply path needs a second
+// thought: a 0 % limit holds across an ESP restart and ends only on RELEASE
+// 100 % or a power cycle.
 async function sendCapacity(btn) {
   if (!hasChanged('cap-limit')) { showToast('No change'); return; }
+  if (pending['cap-limit'] === 0 && !confirm('Stop the compressor (0 %)? The FTC holds this across an ESP restart — it ends on RELEASE 100 % or a power cycle of the FTC, never on its own.')) return;
   btn.classList.add('sending');
   await sendCapacityNow(pending['cap-limit']);
   btn.classList.remove('sending');
 }
 
-// 0 % stops the compressor and the FTC keeps it, so it has to be confirmed by a second tap.
+// The STOP button is the shortcut for 0 % + Apply, so it asks the exact same
+// confirm the Apply path asks. (It used to arm on the first tap and demand a
+// second tap within 3 s: reading the toast cost the window, and the next tap
+// then only armed again — silently, forever.)
 function pressCapacity(pct) {
-  const btn = document.getElementById('btn-cap-stop');
-  if (pct !== 0) {
-    if (btn) { clearTimeout(capArmed.stop); capArmed.stop = null; btn.textContent = 'STOP 0%'; }
-    sendCapacityNow(100);
-    return;
-  }
-  if (!capArmed.stop) {
-    capArmed.stop = setTimeout(() => { capArmed.stop = null; if (btn) btn.textContent = 'STOP 0%'; }, 3000);
-    if (btn) btn.textContent = 'CONFIRM STOP';
-    showToast('Tap STOP 0% again to stop the compressor');
-    return;
-  }
-  clearTimeout(capArmed.stop); capArmed.stop = null;
-  if (btn) btn.textContent = 'STOP 0%';
+  if (pct !== 0) { sendCapacityNow(100); return; }
+  if (!confirm('Stop the compressor (0 %)? The FTC holds this across an ESP restart — it ends on RELEASE 100 % or a power cycle of the FTC, never on its own.')) return;
   sendCapacityNow(0);
 }
 
