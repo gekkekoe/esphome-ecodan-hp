@@ -161,6 +161,15 @@ namespace esphome
 
         void Optimizer::restore_pre_lockout_state()
         {
+            // A late or repeated cancel must not change Server Control.
+            if (this->state_.lockout_expiration_timestamp == 0)
+            {
+                auto *lockout = this->state_.status_short_cycle_lockout;
+                if (lockout != nullptr && lockout->state)
+                    lockout->publish_state(false);
+                return;
+            }
+
             if (this->active_lockout_strategy_ == 1)
             {
                 if (!std::isnan(this->flow_lockout_old_z1_setpoint_)) {
