@@ -160,6 +160,7 @@ text_sensor:
         case 2: return std::string("FTC5");
         case 3: return std::string("FTC6");
         case 5: return std::string("FTC7");
+        case 7: return std::string("FTC8");
         default: return std::to_string(value);
       }
 
