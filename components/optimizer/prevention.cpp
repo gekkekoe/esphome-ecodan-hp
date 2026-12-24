@@ -32,8 +32,9 @@ namespace esphome
                 return;
             }
 
-            // An ODIN command supersedes the boost's private base.
-            if (this->odin_owns_flow_setpoint())
+            // AA and ODIN write this target themselves, so a memorised number is superseded before it could go back (issue #488).
+            const bool guard_owns_setpoint = !this->aa_enabled() && !this->odin_owns_flow_setpoint();
+            if (!guard_owns_setpoint)
                 base_setpoint = NAN;
 
             // if step limited did nothing, then boosting is not needed anymore if it was applied
@@ -43,7 +44,7 @@ namespace esphome
             if (boosting)
             {
                 // Remember the original target once, on the first boost of a run.
-                if (std::isnan(base_setpoint))
+                if (guard_owns_setpoint && std::isnan(base_setpoint))
                     base_setpoint = live_setpoint;
                 ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d (%s): step-limit flow %.1f°C -> %.1f°C (actual feed %.1f°C)",
                     static_cast<uint8_t>(zone), is_cooling ? "cooling" : "heating", live_setpoint, step_limited, step_feed);
@@ -82,9 +83,19 @@ namespace esphome
 
             if (restore && !std::isnan(base_setpoint))
             {
-                ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d: predictive released, restoring flow setpoint %.1f°C",
-                    static_cast<uint8_t>(zone), base_setpoint);
-                this->set_flow_temp(base_setpoint, zone);
+                auto &status = this->state_.ecodan_instance->get_status();
+                const float original = base_setpoint;
+                const float hand_back = this->feed_safe_target_(zone, original, this->is_cooling_mode(status, zone));
+
+                if (hand_back != original)
+                    ESP_LOGW(OPTIMIZER_CYCLE_TAG, "Z%d: boost released, %.1f°C would land under the running feed — writing %.1f°C and still owing %.1f°C",
+                        static_cast<uint8_t>(zone), original, hand_back, original);
+                else
+                    ESP_LOGD(OPTIMIZER_CYCLE_TAG, "Z%d: predictive released, restoring flow setpoint %.1f°C",
+                        static_cast<uint8_t>(zone), hand_back);
+
+                this->set_flow_temp(hand_back, zone);
+                if (hand_back != original) return;   // the water forbade the rest: keep owing it
             }
             base_setpoint = NAN;
         }

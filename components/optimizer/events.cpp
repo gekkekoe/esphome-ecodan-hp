@@ -229,8 +229,9 @@ namespace esphome
         {
             auto &status = this->state_.ecodan_instance->get_status();
 
-            // restore saved setpoint if it was set, only for non - AA and predictive cycle prevention on
-            const bool stand_alone_predictive = !this->aa_enabled() && this->predictive_cycle_enabled();
+            // Only the guard's own setpoint comes back: AA recomputes it and ODIN commands it.
+            const bool stand_alone_predictive = !this->aa_enabled() && !this->odin_owns_flow_setpoint() &&
+                                                this->predictive_cycle_enabled();
             const bool boosted_z1 = !std::isnan(this->predictive_boost_base_z1_setpoint_);
             const bool boosted_z2 = status.has_2zones() && !std::isnan(this->predictive_boost_base_z2_setpoint_);
             if (!status.DefrostActive && stand_alone_predictive && (boosted_z1 || boosted_z2))

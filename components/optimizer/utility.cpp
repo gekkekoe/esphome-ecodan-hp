@@ -366,6 +366,24 @@ namespace esphome
             return calculated_flow;
         }
 
+        // A hand-back may never land further under the running feed than one step: that is the stop itself.
+        float Optimizer::feed_safe_target_(OptimizerZone zone, float target, bool cooling)
+        {
+            auto &status = this->state_.ecodan_instance->get_status();
+
+            // No running compressor, no stop left to prevent.
+            if (!this->predictive_cycle_enabled() || !this->is_compressor_active(status)) return target;
+            // Only water the pump is moving can be stepped on.
+            if (!this->zone_in_play_(status, zone, cooling)) return target;
+
+            const float feed = this->step_limit_feed(zone);
+            if (std::isnan(feed) || std::isnan(target)) return target;
+
+            const float delta = this->feed_step_delta_();
+            return cooling ? std::min(target, feed + delta)
+                           : std::max(target, feed - delta);
+        }
+
         // Post-DHW the setpoint settles onto the arriving water, not onto the target.
         float Optimizer::post_dhw_settle_(const ecodan::Status &status, OptimizerZone zone, float target)
         {
