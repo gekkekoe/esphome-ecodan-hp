@@ -285,11 +285,12 @@ namespace esphome
                                    : status.is_heating_active(ecodan_zone);
         }
 
-        // Written when the pump works for this zone or for the other one; both idle writes nothing.
         bool Optimizer::zone_or_other_in_play_(const ecodan::Status &status, OptimizerZone zone, bool is_cooling_mode)
         {
             if (this->zone_in_play_(status, zone, is_cooling_mode)) return true;
             if (!status.has_2zones() || zone == OptimizerZone::SINGLE) return false;
+            // Only a running compressor can be working for the other zone.
+            if (!is_compressor_active(status)) return false;
 
             const OptimizerZone other = (zone == OptimizerZone::ZONE_1) ? OptimizerZone::ZONE_2
                                                                         : OptimizerZone::ZONE_1;

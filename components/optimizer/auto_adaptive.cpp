@@ -205,10 +205,10 @@ namespace esphome
             const OptimizerZone opt_zone = (i == 0) ? OptimizerZone::ZONE_1 : OptimizerZone::ZONE_2;
 
             bool is_heating_mode   = status.is_auto_adaptive_heating(zone);
-            bool is_heating_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::HEAT_ON &&
+            bool is_heating_active = status.Operation == esphome::ecodan::Status::OperationMode::HEAT_ON &&
                                      this->zone_or_other_in_play_(status, opt_zone, false);
             bool is_cooling_mode   = status.has_cooling() && status.is_auto_adaptive_cooling(zone);
-            bool is_cooling_active = is_compressor_active(status) && status.Operation == esphome::ecodan::Status::OperationMode::COOL_ON &&
+            bool is_cooling_active = status.Operation == esphome::ecodan::Status::OperationMode::COOL_ON &&
                                      this->zone_or_other_in_play_(status, opt_zone, true);
 
             if (!is_heating_mode && !is_cooling_mode) return;
