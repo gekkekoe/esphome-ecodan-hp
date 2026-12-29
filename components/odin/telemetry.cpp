@@ -63,6 +63,10 @@ void OdinForwarder::publish_telemetry() {
             status.has_mixing_tank() ? status.MixingTankTemperature : NAN);
   doc["mixing_tank"] = status.has_mixing_tank();
   doc["independent_zone_temps"] = status.has_independent_zone_temps();
+  // Whether this unit has a hot-water tank at all (SW1-3). Sent on every message,
+  // unlike zone2_enabled further down: Odin reads an absent key as "there is a
+  // tank", so a box without one has to be told explicitly, every time.
+  doc["dhw_tank"] = status.has_dhw_tank();
   doc["room_inherit"] = opt != nullptr;
 
   // DHW setpoint and max drop: pump properties. The start threshold is not

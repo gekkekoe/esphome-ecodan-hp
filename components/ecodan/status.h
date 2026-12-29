@@ -231,6 +231,11 @@ namespace ecodan
             return IS_BIT_SET(DipSwitch1, 6);
         }
 
+        bool has_dhw_tank() const {
+            // SW1-3: ON = WITH DHW tank, OFF = WITHOUT (the factory default)
+            return IS_BIT_SET(DipSwitch1, 2);
+        }
+
         bool has_mixing_tank() const {
             // SW2-6
             return IS_BIT_SET(DipSwitch2, 5);
