@@ -292,7 +292,7 @@ badges:
     show_state: true
     show_icon: true
     entity: number.ecodan_heatpump_virtual_thermostat_input_z1
-    name: room
+    name: Room
   - type: entity
     show_name: true
     show_state: true
@@ -304,7 +304,7 @@ badges:
     show_state: true
     show_icon: true
     entity: sensor.ecodan_heatpump_feed_temp
-    name: 'Feed '
+    name: Feed
   - type: entity
     show_name: true
     show_state: true

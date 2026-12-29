@@ -234,7 +234,7 @@
         show_state: true
         show_icon: true
         entity: sensor.ecodan_heatpump_feed_temp
-        name: 'Feed '
+        name: Feed
       - type: entity
         show_name: true
         show_state: true
@@ -300,7 +300,7 @@
         show_state: true
         show_icon: true
         entity: sensor.ecodan_heatpump_dhw_current_temp
-        name: 'DHW '
+        name: DHW
       - type: entity
         show_name: true
         show_state: true
