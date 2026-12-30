@@ -714,6 +714,7 @@ class EcodanDashboard : public Component, public AsyncWebHandler {
   void handle_export_minutes_(AsyncWebServerRequest *request);
   void handle_import_minutes_(AsyncWebServerRequest *request);
   void handle_js_(AsyncWebServerRequest *request);
+  void handle_favicon_(AsyncWebServerRequest *request);
   void send_chunked_(AsyncWebServerRequest *request, const char *content_type,
                      const uint8_t *data, size_t length, const char *cache_control);
   static int16_t pack_temp_(float val);

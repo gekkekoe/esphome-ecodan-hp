@@ -25,3 +25,6 @@ secrets.yaml
 
 # local tests
 /hosttest/
+
+# local tool that cuts the icon; its output (favicon.svg/.ico, favicon_svg.h/_ico.h) is committed
+/components/asgard_dashboard/make_favicon.py

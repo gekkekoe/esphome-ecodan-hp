@@ -3,6 +3,8 @@
 #include "setup_html.h"
 #include "vt_test_html.h"
 #include "dashboard_js.h"
+#include "favicon_svg.h"
+#include "favicon_ico.h"
 #include "esphome/core/log.h"
 #include "esphome/core/application.h"
 #include <esp_http_server.h>
@@ -156,7 +158,8 @@ bool EcodanDashboard::canHandle(AsyncWebServerRequest *request) const {
           url == "/dashboard/history" || url == "/dashboard/daily" ||
           url == "/dashboard/odin" ||
           url == "/dashboard/export/minutes" || url == "/dashboard/import/minutes" ||
-          url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js");
+          url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js" ||
+          url == "/favicon.ico" || url == "/favicon.svg");
 }
 
 void EcodanDashboard::handleRequest(AsyncWebServerRequest *request) {
@@ -176,6 +179,9 @@ void EcodanDashboard::handleRequest(AsyncWebServerRequest *request) {
   else if (url == "/dashboard/import/minutes")        handle_import_minutes_(request);
   else if (url == "/js/chart.js" || url == "/js/hammer.js" || url == "/js/zoom.js") {
     handle_js_(request);
+  }
+  else if (url == "/favicon.ico" || url == "/favicon.svg") {
+    handle_favicon_(request);
   }
   else {
     httpd_req_t *req_404 = *request;
@@ -255,6 +261,17 @@ void EcodanDashboard::handle_js_(AsyncWebServerRequest *request) {
   }
 
   send_chunked_(request, "application/javascript", file_data, file_len, "public, max-age=31536000");
+}
+
+// /favicon.ico is what an operating system fetches from the origin itself when a link becomes a tile.
+void EcodanDashboard::handle_favicon_(AsyncWebServerRequest *request) {
+  char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
+  auto url = request->url_to(url_buf);
+  if (url == "/favicon.svg") {
+    send_chunked_(request, "image/svg+xml", FAVICON_SVG_GZ, FAVICON_SVG_GZ_LEN, "public, max-age=86400");
+  } else {
+    send_chunked_(request, "image/x-icon", FAVICON_ICO_GZ, FAVICON_ICO_GZ_LEN, "public, max-age=86400");
+  }
 }
 
 void EcodanDashboard::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index,

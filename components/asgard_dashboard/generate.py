@@ -95,6 +95,45 @@ static const size_t {array_name}_LEN = {len(compressed)};
     
     print(f"Success! {output_file} generated. Size reduced from {len(content)} to {len(compressed)} bytes.")
 
+
+def generate_binary_header(source_file, output_file, array_name):
+    source_file = os.path.join(SCRIPT_DIR, source_file)
+    output_file = os.path.join(SCRIPT_DIR, output_file)
+
+    if not os.path.exists(source_file):
+        print(f"Error: {source_file} not found! Run make_favicon.py first.")
+        return
+
+    with open(source_file, 'rb') as f:
+        content = f.read()
+
+    compressed = gzip.compress(content, compresslevel=9, mtime=0)
+    hex_array = [f"0x{byte:02x}" for byte in compressed]
+    rows = ["  " + ", ".join(hex_array[i:i+16]) for i in range(0, len(hex_array), 16)]
+    rows_joined = ",\n".join(rows)
+
+    header_content = f"""#pragma once
+#include <stdint.h>
+#include <stddef.h>
+
+namespace esphome {{
+namespace asgard_dashboard {{
+
+static const uint8_t {array_name}[] = {{
+{rows_joined}
+}};
+static const size_t {array_name}_LEN = {len(compressed)};
+
+}} // namespace asgard_dashboard
+}} // namespace esphome
+"""
+
+    with open(output_file, 'w') as f:
+        f.write(header_content)
+
+    print(f"Success! {output_file} generated. Size reduced from {len(content)} to {len(compressed)} bytes.")
+
+
 if __name__ == "__main__":
     # Syntax-check before generating, so a broken JS fails the build
     if not check_js_syntax("dashboard_source.html"):
@@ -106,3 +145,5 @@ if __name__ == "__main__":
     generate_header("dashboard_source.html", "dashboard_html.h", "DASHBOARD_HTML_GZ")
     generate_header("setup.html", "setup_html.h", "SETUP_HTML_GZ")
     generate_header("vt_test.html", "vt_test_html.h", "VT_TEST_HTML_GZ")
+    generate_binary_header("favicon.svg", "favicon_svg.h", "FAVICON_SVG_GZ")
+    generate_binary_header("favicon.ico", "favicon_ico.h", "FAVICON_ICO_GZ")
