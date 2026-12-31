@@ -42,6 +42,7 @@ namespace ecodan
         unsigned long last_sent_time = 0;
         int max_retries = 30;   // slave frames give up long before our own polling
         bool from_slave = false;  // queued by handle_proxy_message
+        uint32_t queued_ms = 0;   // when it arrived: parked slave frames age out
     };
 
     class EcodanHeatpump : public PollingComponent {
@@ -179,6 +180,11 @@ namespace ecodan
         // Our WP session is always (re)established by handle_loop; the slave
         // connecting to us needs no separate trigger.
         std::atomic<bool> last_session_cmd_connect_{false};
+        // CONNECT answer window: the half-duplex bus carries nothing else until it lands.
+        static constexpr uint32_t CONNECT_HANDSHAKE_MS = 1500;
+        uint32_t connect_sent_ms_{0};
+        // A parked slave frame the adapter has stopped waiting for is dead weight.
+        static constexpr uint32_t SLAVE_CMD_TTL_MS = 5000;
         TaskHandle_t serial_io_task_handle_ = nullptr;
         std::atomic<bool> io_pause_{false};
         std::atomic<bool> io_paused_ack_{false};
@@ -191,20 +197,22 @@ namespace ecodan
         
         bool disconnect();
         void reset_connection() {
+            // Their acks can never arrive, and a queue that never drains keeps the next handshake off the wire.
+            while (!cmdQueue.empty())
+                cmdQueue.pop_front();
+
+            // The session the adapter leans on is not ours to tear down.
             if (proxy_available())
                 return;
 
             connected = false;
             initialCount = 0;
-            // Commands queued for the closed session are dead weight: their
-            // acks can never arrive, so drop them instead of burning retries.
-            while (!cmdQueue.empty())
-                cmdQueue.pop_front();
-
             disconnect();
         };
         bool initialCmdCompleted() { return initialCount == 3; };
 
+        bool bus_usable();
+        bool handshake_in_flight();
         bool dispatch_next_status_cmd();
         bool dispatch_next_cmd();
         bool schedule_cmd(Message& cmd);

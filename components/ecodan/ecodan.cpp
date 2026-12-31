@@ -185,7 +185,8 @@ namespace ecodan
             // whether or not a proxy slave is present
             static auto last_attempt = std::chrono::steady_clock::now();
             auto now = std::chrono::steady_clock::now();
-            if (now - last_attempt > std::chrono::seconds(5))
+            // Opening the handshake on top of a request that is still answering loses both.
+            if (now - last_attempt > std::chrono::seconds(5) && !request_in_flight())
             {
                 last_attempt = now;
                 if (!begin_connect())

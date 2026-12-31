@@ -363,6 +363,10 @@ namespace ecodan
 
     bool EcodanHeatpump::dispatch_next_status_cmd()
     {
+        // A poll on top of the CONNECT exchange is what stops the handshake from ever completing.
+        if (handshake_in_flight())
+            return true;
+
         if (!handle_active_request_codes())
             return false;
 
@@ -485,6 +489,12 @@ namespace ecodan
             return true;
         }
 
+        // Nothing may be sent while the pump is answering our CONNECT.
+        if (handshake_in_flight())
+        {
+            return true;
+        }
+
         // A SET keeps its distance from a service-code exchange: its SET_RES is
         // attributed by ordering. Slave frames wait too, GETs included: the FTC
         // drops its outdoor unit fetch when another request comes between the
@@ -496,6 +506,19 @@ namespace ecodan
         }
 
         QueuedCommand& pending_cmd = cmdQueue.front();
+
+        // Without a session there is no ack to win, and a queue of parked frames must not crowd out the handshake.
+        if (pending_cmd.from_slave && !bus_usable()) {
+            if (millis() - pending_cmd.queued_ms < SLAVE_CMD_TTL_MS) {
+                return true;
+            }
+            ESP_LOGW(TAG, "No heatpump session, discarding slave %s 0x%02X",
+                     pending_cmd.message.type() == MsgType::SET_CMD ? "SET" : "GET",
+                     pending_cmd.message.payload_type<uint8_t>());
+            cmdQueue.pop_front();
+            return true;
+        }
+
         const unsigned long CMD_TIMEOUT_MS = 1000;
         if (pending_cmd.last_sent_time != 0 && (millis() - pending_cmd.last_sent_time < CMD_TIMEOUT_MS)) {
             return true;
@@ -523,6 +546,18 @@ namespace ecodan
         return true;
     }
 
+    // From the moment our CONNECT leaves until its answer lands, or the window closes.
+    bool EcodanHeatpump::handshake_in_flight()
+    {
+        if (connected || connect_sent_ms_ == 0)
+            return false;
+        if (millis() - connect_sent_ms_ < CONNECT_HANDSHAKE_MS)
+            return true;
+
+        connect_sent_ms_ = 0;
+        return false;
+    }
+
     bool EcodanHeatpump::begin_connect()
     {
         Message cmd{MsgType::CONNECT_CMD};
@@ -537,6 +572,7 @@ namespace ecodan
             return false;
         }
 
+        connect_sent_ms_ = millis();
         return true;
     }
 

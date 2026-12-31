@@ -72,6 +72,12 @@ namespace ecodan
         return proxy_available() && response_cache_.distinct_types() >= 8;
     }
 
+    // Is anyone on the FTC bus answering: our own session, or snooped answers proving the unit replies.
+    bool EcodanHeatpump::bus_usable()
+    {
+        return connected || shadow_connected();
+    }
+
     // ---- slave request routing --------------------------------------------
     //
     // The serial task never writes to the FTC. GET misses and SETs are
@@ -134,10 +140,11 @@ namespace ecodan
         // through the queue, so every SET_RES belongs to a command we actually
         // sent (#499) and the mirror acks the slave. GET answers arrive as our
         // own GET_RES, fill the cache and are replayed on the next attempt.
-        // Slave frames outrank our own polling, but never the command whose
-        // answer is still on the wire.
+        // Slave frames outrank our own polling, but never the command whose answer is still on the wire.
+        // Parking is not sending: dispatch_next_cmd() holds these back while the pump has no session with us.
         const int ahead = (!cmdQueue.empty() && cmdQueue.front().last_sent_time != 0) ? 1 : 0;
-        cmdQueue.insert(cmdQueue.begin() + ahead, QueuedCommand{std::move(msg), 0, 0, SLAVE_CMD_RETRIES, true});
+        cmdQueue.insert(cmdQueue.begin() + ahead,
+                        QueuedCommand{std::move(msg), 0, 0, SLAVE_CMD_RETRIES, true, millis()});
     }
 
 } // namespace ecodan
